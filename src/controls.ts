@@ -1,4 +1,5 @@
 import { wake } from './sfx';
+import { POCKET } from './view';
 
 const ACTIONS = ['left', 'right', 'down', 'jump', 'attack', 'shoot', 'dodge', 'use'] as const;
 export type Action = typeof ACTIONS[number];
@@ -23,11 +24,16 @@ const REPEATS: readonly MenuKey[] = ['up', 'down', 'left', 'right'];
 const PAD_MENU: Record<number, MenuKey> = { 0: 'ok', 1: 'back', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const flags = () => Object.fromEntries(ACTIONS.map(a => [a, false])) as Record<Action, boolean>;
 
-/** Keyboard, mouse and gamepad merged into held states plus a "pressed recently" age for buffering. */
+/** What the player used last. It decides which buttons the texts name, and whether the on-screen ones show. */
+export type Means = 'keys' | 'pad' | 'touch';
+
+/** Keyboard, mouse, gamepad and fingers merged into held states plus a "pressed recently" age for buffering. */
 class Controls {
   held = flags();
   /** Extra held actions injected by automated playtests. */
   virtual = new Set<Action>();
+  /** Held on the on-screen controls: see touch.ts. */
+  readonly touched = new Set<Action>();
   private down = new Set<string>();
   private tapped = new Set<Action>();
   /** Menu buttons pressed since the menu last looked. */
@@ -35,8 +41,7 @@ class Controls {
   /** Where the mouse is on the picture, in game pixels. `moved` since the last frame. */
   mouse = { x: -1, y: -1, moved: false };
   private nudged = false;
-  /** Whether the last button came from a gamepad, so hints can name the right one. */
-  pad = false;
+  by: Means = POCKET ? 'touch' : 'keys';
   private padMenu = new Set<MenuKey>(); // held on any gamepad
   private padBusy = false;
   private age = Object.fromEntries(ACTIONS.map(a => [a, Infinity])) as Record<Action, number>;
@@ -50,7 +55,7 @@ class Controls {
     addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code in KEYS) e.preventDefault();
-      this.pad = false;
+      this.by = 'keys';
       if (!e.repeat) press(e.code);
       const key = MENU[e.code];
       if (key && (!e.repeat || REPEATS.includes(key))) this.menu.push(key);
@@ -58,27 +63,35 @@ class Controls {
     addEventListener('keyup', e => this.down.delete(e.code));
     addEventListener('mousedown', e => {
       if ((e.target as Element).tagName !== 'CANVAS') return;
-      this.pad = false;
+      this.by = 'keys';
       press('Mouse' + e.button);
       if (e.button === 0) this.menu.push('click');
     });
     addEventListener('mousemove', e => {
       const c = e.target as HTMLCanvasElement;
-      if (c.tagName !== 'CANVAS') return;
-      const r = c.getBoundingClientRect();
-      this.mouse.x = (e.clientX - r.left) * c.width / r.width; this.mouse.y = (e.clientY - r.top) * c.height / r.height;
-      this.nudged = true;
+      if (c.tagName === 'CANVAS') this.point(e.clientX, e.clientY, c);
     });
     addEventListener('mouseup', e => this.down.delete('Mouse' + e.button));
     addEventListener('contextmenu', e => { if ((e.target as Element).tagName === 'CANVAS') e.preventDefault(); });
     addEventListener('blur', () => this.down.clear());
   }
 
+  /** Move the mouse, or a finger in a menu, to a place on the page. */
+  point(x: number, y: number, c: HTMLCanvasElement) {
+    const r = c.getBoundingClientRect();
+    this.mouse.x = (x - r.left) * c.width / r.width; this.mouse.y = (y - r.top) * c.height / r.height;
+    this.nudged = true;
+  }
+  /** Press a button for a moment. */
+  tap(a: Action) { this.tapped.add(a); }
+  /** The text that fits what the player holds. */
+  say(keys: string, pad: string, touch: string) { return { keys, pad, touch }[this.by]; }
+
   poll() {
     const now = flags();
     this.mouse.moved = this.nudged; this.nudged = false;
     for (const code of this.down) if (KEYS[code]) now[KEYS[code]] = true;
-    for (const a of this.virtual) now[a] = true;
+    for (const a of [...this.virtual, ...this.touched]) now[a] = true;
     const menu = new Set<MenuKey>();
     let busy = false;
     for (const pad of navigator.getGamepads?.() ?? []) {
@@ -91,7 +104,7 @@ class Controls {
       if (Math.max(Math.abs(x), Math.abs(y)) > 0.6) { busy = true; menu.add(Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down'); }
     }
     for (const k of menu) if (!this.padMenu.has(k)) this.menu.push(k);
-    if (busy && !this.padBusy) { this.pad = true; wake(); }
+    if (busy && !this.padBusy) { this.by = 'pad'; wake(); }
     this.padMenu = menu; this.padBusy = busy;
     for (const a of ACTIONS) if ((now[a] && !this.held[a]) || this.tapped.has(a)) this.age[a] = 0;
     this.tapped.clear();

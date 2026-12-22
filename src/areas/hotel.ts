@@ -58,7 +58,7 @@ export const hotel: Area = {
     [16.5, 20, 25], [36.6, 6, 25], [15.5, -26, 25],
   ],
   secrets: [[12, 16, 8, 4], [34, 2, 4, 4], [13, -29, 5, 3]],
-  hints: [[11, 10.3, 'Hold S or Down:\ndrop through', 'Hold down:\ndrop through']],
+  hints: [[11, 10.3, 'Hold S or Down:\ndrop through', 'Hold down:\ndrop through', 'Pull the stick down:\ndrop through']],
   look: {
     tiles: 'hotel-tiles', sheets: ['hotel-props'], pictures: ['hotel-frame', 'hotel-party', 'hotel-stack'],
     second: [ // dressed stone: everything that is outside

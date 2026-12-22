@@ -17,9 +17,19 @@ A side-scrolling action game for the browser. Six areas in one long level, four 
 | Workbench, field kit | E, Enter | D-pad up |
 | Pause menu | Esc, P | Start |
 
+On phones and tablets there are on-screen controls: a stick that comes to the left thumb, and buttons for the right one. A button for the workbench or the field kit shows up when it is of use.
+
 M mute, F full screen. The pause menu also lists the moves you have built, and it opens by itself when another window comes to the front.
 
 Camps save the game in the browser (`localStorage`). "New game" in the pause menu starts over.
+
+## On a phone
+
+    npm run phone    # then open the "Network" address it shows on a phone in the same Wi-Fi
+
+- The game wants the phone held sideways. The first tap also starts full screen, where the browser has it
+- iPhones and iPads have no real full screen for web pages. There, tap Share, then "Add to Home Screen", and start the game from its icon
+- To try the on-screen controls on a computer, open http://localhost:5188/?touch. The mouse is the finger
 
 ## Where things are
 
@@ -28,6 +38,7 @@ Camps save the game in the browser (`localStorage`). "New game" in the pause men
 - `src/tuning.ts`: movement and combat numbers. With `npm run dev`, T opens sliders for them in the running game
 - `src/enemies.ts`: enemy and boss behaviour
 - `src/world.ts`: lifts, crumbling floors, steam, crates and everything else in the level that changes
+- `src/touch.ts`, `src/view.ts`: the on-screen controls, and the size of the picture. The rest of the phone setup is in `src/main.ts`, `index.html` and `public/manifest.webmanifest`
 - `src/shop.ts`, `src/screens.ts`, `src/hud.ts`: workbench, menus, and what is drawn over the game
 
 ## Testing
@@ -44,6 +55,7 @@ The Aseprite files in `art/` are the originals. Edit them by hand, then run `art
 - `hound`, `scavenger`, `brute`, `magpie`, `boss`, `shots` and `fx`: enemies, projectiles and explosions. Glowing orange always means an attack is coming
 - `metro-*`, `street-*`, `hotel-*`, `line-*`, `glass-*`: tiles, backdrops and props of each area. The scrapyard uses the street's
 - `kit` and `ui`: crates, lifts and other parts every area shares, and the icons, menus and fonts
+- `touch` and `icon`: the on-screen controls, and the icon on a phone's home screen
 - `art/scripts/lib.lua`: the shared palette and drawing helpers
 
 `art/build.sh redraw <name>` draws a file again from its script and **overwrites hand edits**, for example `redraw boss` or `redraw hotel`.

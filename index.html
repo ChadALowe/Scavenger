@@ -2,14 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Scavenger</title>
+<meta name="theme-color" content="#0c0d0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <style>
-  html,body{margin:0;height:100%;background:#0c0d0f;overflow:hidden}
-  #game{height:100%;display:grid;place-items:center}
-  canvas{image-rendering:pixelated;display:block}
+  html,body{margin:0;height:100%;background:#0c0d0f;overflow:hidden;overscroll-behavior:none;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  #game{position:fixed;inset:0;display:grid;place-items:center}
+  canvas{image-rendering:pixelated;display:block;touch-action:none}
   #game p{color:#c3cdc9;font:16px/1.6 system-ui;text-align:center}
   #note{position:fixed;left:14px;bottom:10px;margin:0;color:#6b7778;font:13px system-ui}
+  /* On-screen controls: src/touch.ts */
+  #touch{position:fixed;inset:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .15s}
+  #touch.on{opacity:1}
+  #touch canvas{position:absolute;left:0;top:0;opacity:.85;transition:opacity .12s}
+  #touch .down{opacity:1}
+  #touch .off{opacity:0}
+  #safe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  /* A phone held upright is too narrow to play. view.ts has the same rule. */
+  #turn{display:none}
+  @media (orientation:portrait) and (pointer:coarse) and (max-width:600px){
+    #turn{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:#0c0d0f;color:#c3cdc9;font:18px system-ui}
+    #turn canvas{width:216px;height:216px}
+    #turn p{margin:0}
+    #turn button{padding:13px 26px;border:1px solid #388a87;border-radius:9px;background:#17191d;color:#c8f0dc;font:inherit;touch-action:manipulation}
+    #turn button[hidden]{display:none}
+  }
   #tuning{position:fixed;top:8px;right:8px;width:270px;max-height:calc(100% - 40px);overflow:auto;
     background:#17191ddd;color:#d8d8d2;font:12px system-ui;padding:12px;border:1px solid #3a3e45}
   #tuning[hidden]{display:none}
@@ -18,6 +42,8 @@
   #tuning button{margin:8px 6px 0 0}
 </style>
 </head>
-<body><div id="game"></div><p id="note" hidden>F: full screen</p><aside id="tuning" hidden></aside>
+<body><div id="game"></div><div id="touch"></div><i id="safe"></i>
+<div id="turn"><canvas width="72" height="72"></canvas><p>Turn your phone sideways</p><button hidden>Full screen</button></div>
+<p id="note" hidden>F: full screen</p><aside id="tuning" hidden></aside>
 <script type="module" src="/src/main.ts"></script></body>
 </html>

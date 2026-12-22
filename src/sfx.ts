@@ -5,6 +5,8 @@ let muted = false;
 export const wake = () => { ctx ??= new AudioContext(); void ctx.resume(); };
 addEventListener('keydown', wake);
 addEventListener('mousedown', wake);
+addEventListener('pointerup', wake); // fingers count when they leave the screen
+addEventListener('touchend', wake);
 export const toggleMute = () => (muted = !muted);
 export const isMuted = () => muted;
 /** A press on a gamepad is not enough for some browsers. */

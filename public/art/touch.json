@@ -1,0 +1,45 @@
+{ "frames": [
+   {
+    "filename": "touch.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 384, "h": 288 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 384, "h": 288 },
+    "sourceSize": { "w": 384, "h": 288 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "touch.png",
+  "format": "RGBA8888",
+  "size": { "w": 384, "h": 288 },
+  "scale": "1",
+  "slices": [
+   { "name": "big", "keys": [{ "frame": 0, "bounds": {"x": 313, "y": 94, "w": 64, "h": 64 } }] },
+   { "name": "big-on", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 187, "w": 64, "h": 64 } }] },
+   { "name": "i-attack", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 252, "w": 32, "h": 32 } }] },
+   { "name": "i-bench", "keys": [{ "frame": 0, "bounds": {"x": 100, "y": 252, "w": 32, "h": 32 } }] },
+   { "name": "i-dodge", "keys": [{ "frame": 0, "bounds": {"x": 67, "y": 252, "w": 32, "h": 32 } }] },
+   { "name": "i-jump", "keys": [{ "frame": 0, "bounds": {"x": 320, "y": 187, "w": 32, "h": 32 } }] },
+   { "name": "i-kit", "keys": [{ "frame": 0, "bounds": {"x": 133, "y": 252, "w": 32, "h": 32 } }] },
+   { "name": "i-pause", "keys": [{ "frame": 0, "bounds": {"x": 166, "y": 252, "w": 16, "h": 16 } }] },
+   { "name": "i-shoot", "keys": [{ "frame": 0, "bounds": {"x": 34, "y": 252, "w": 32, "h": 32 } }] },
+   { "name": "knob", "keys": [{ "frame": 0, "bounds": {"x": 238, "y": 187, "w": 40, "h": 40 } }] },
+   { "name": "knob-on", "keys": [{ "frame": 0, "bounds": {"x": 279, "y": 187, "w": 40, "h": 40 } }] },
+   { "name": "mid", "keys": [{ "frame": 0, "bounds": {"x": 66, "y": 187, "w": 52, "h": 52 } }] },
+   { "name": "mid-on", "keys": [{ "frame": 0, "bounds": {"x": 119, "y": 187, "w": 52, "h": 52 } }] },
+   { "name": "pad", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 1, "w": 92, "h": 92 } }] },
+   { "name": "pad-down", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 94, "w": 92, "h": 92 } }] },
+   { "name": "pad-left", "keys": [{ "frame": 0, "bounds": {"x": 187, "y": 1, "w": 92, "h": 92 } }] },
+   { "name": "pad-on", "keys": [{ "frame": 0, "bounds": {"x": 94, "y": 1, "w": 92, "h": 92 } }] },
+   { "name": "pad-right", "keys": [{ "frame": 0, "bounds": {"x": 280, "y": 1, "w": 92, "h": 92 } }] },
+   { "name": "small", "keys": [{ "frame": 0, "bounds": {"x": 172, "y": 187, "w": 32, "h": 32 } }] },
+   { "name": "small-on", "keys": [{ "frame": 0, "bounds": {"x": 205, "y": 187, "w": 32, "h": 32 } }] },
+   { "name": "turn0", "keys": [{ "frame": 0, "bounds": {"x": 94, "y": 94, "w": 72, "h": 72 } }] },
+   { "name": "turn1", "keys": [{ "frame": 0, "bounds": {"x": 167, "y": 94, "w": 72, "h": 72 } }] },
+   { "name": "turn2", "keys": [{ "frame": 0, "bounds": {"x": 240, "y": 94, "w": 72, "h": 72 } }] }
+  ]
+ }
+}

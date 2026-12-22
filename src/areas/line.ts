@@ -78,7 +78,7 @@ export const line: Area = {
       [26, -5, 8, 2], [54, -5, 14, 2], [94, -5, 19, 2],                                                  // fallen girders
       [119, -12, 1, 30], [124, -17, 1, 12], [124, -2, 1, 16],                                            // hanging carriage
     ],
-    backdrops: [...view(), ...view([131, -32, 14, 32])],
+    backdrops: [...view(), ...view([131, -32, 14, 32])], above: 0x454d63,
     plants: 0.45,
     props: [
       // station

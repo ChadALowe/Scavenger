@@ -9,7 +9,7 @@ import { AREAS, WORLD, type Placed } from './level';
 const COLS = 8, ROW = { fill: 0, top: 1, under: 2, edges: 3, hanging: 4, decals: 5, top2: 6, fill2: 7, platform: 8 };
 const url = (f: string) => `${import.meta.env.BASE_URL}art/${f}`;
 const TILE_SHEETS = [...new Set(AREAS.map(a => a.look.tiles))];
-const PROP_SHEETS = [...new Set(['kit', 'ui', ...AREAS.flatMap(a => a.look.sheets ?? [])])];
+const PROP_SHEETS = [...new Set(['kit', 'ui', 'touch', ...AREAS.flatMap(a => a.look.sheets ?? [])])];
 const PICTURES = [...new Set(AREAS.flatMap(a => [...a.look.backdrops.map(b => b.image), ...a.look.pictures ?? []]))];
 
 export function loadScenery(s: Phaser.Scene) {
@@ -60,6 +60,7 @@ export class Scenery {
         const sprite = s.add.tileSprite(0, 0, 8, 8, look.image).setOrigin(0).setDepth(look.front ? 2.8 : -2 + i * 0.05).setAlpha(look.alpha ?? 1).setTint(look.tint ?? 0xffffff);
         this.layers.push({ sprite, look, area: a, h });
       });
+      if (a.look.above !== undefined) s.add.rectangle(a.x * TILE, (a.rows[0] - 8) * TILE, a.w * TILE, 8 * TILE, a.look.above).setOrigin(0).setDepth(-2.1);
       this.build(a);
       for (const w of a.water ?? []) this.water([w[0] + a.x, w[1], w[2], w[3]]);
       for (const [x, y, w, h] of a.spikes ?? []) for (let i = 0; i < w; i++) addProp(s, `spikes${(x + i) % 3}`, (x + a.x + i) * TILE, (y + h) * TILE).setOrigin(0, 1).setDepth(1.05);

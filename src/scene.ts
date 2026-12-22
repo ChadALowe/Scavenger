@@ -11,13 +11,14 @@ import { Fixtures } from './fixtures';
 import { CRACKED_HITS, World } from './world';
 import { T, toggleTuningPanel } from './tuning';
 import { sfx, toggleMute } from './sfx';
-import { VIEW } from './view';
+import { POCKET, UPRIGHT, VIEW } from './view';
 import { Campfire, addSprite, loadArt, setPose, type Pose } from './art';
 import { SAVE_KEY, fresh, loadSave, writeSave, type Save } from './save';
 import { statsFor, type Stats } from './upgrades';
 import { Hud } from './hud';
-import { clockText, fullScreen, pauseScreen, resultsScreen, type Screen } from './screens';
+import { CAN_FILL, clockText, fullScreen, pauseScreen, resultsScreen, startScreen, type Screen } from './screens';
 import { workbench } from './shop';
+import { Touch } from './touch';
 import { label, loadFonts, makeFonts } from './text';
 
 export interface Shot {
@@ -56,6 +57,8 @@ export class GameScene extends Phaser.Scene {
   won = false;
   /** A menu that is open. The game stands still behind it. */
   screen: Screen | null = null;
+  private maker = pauseScreen; // what it was made with
+  private thumbs = false;     // made for thumbs
   /** The workbench within reach, in px. */
   bench: { x: number; y: number } | null = null;
   rng: () => number = Math.random;
@@ -70,8 +73,10 @@ export class GameScene extends Phaser.Scene {
   private scenery!: Scenery;
   private fixtures?: Fixtures;
   private fires: Campfire[] = [];
-  private hints: { label: Phaser.GameObjects.BitmapText; keys: string; pad: string }[] = [];
+  private hints: { label: Phaser.GameObjects.BitmapText; keys: string; pad: string; touch: string }[] = [];
   private hud!: Hud;
+  private touch?: Touch;
+  private width = VIEW.w; // the picture's, when it was last looked at
   private lag = 0; // ms of real time not simulated yet
   private drawn = 0; // game time when the last picture was drawn
   private sparks: Spark[] = [];
@@ -118,11 +123,13 @@ export class GameScene extends Phaser.Scene {
     makeFonts(this);
     this.scenery = new Scenery(this, new World().grid);
     this.fires = CAMPS.slice(1).map(c => new Campfire(this, c.x * TILE, c.y * TILE)); // the first is only where the story starts
-    this.hints = gather(a => a.hints, ([x, y, keys, pad = keys], a) => ({ label: label(this, (x + a.x) * TILE, y * TILE, keys).setOrigin(0.5, 0).setDepth(4), keys, pad }));
+    this.hints = gather(a => a.hints, ([x, y, keys, pad = keys, touch = keys], a) => ({ label: label(this, (x + a.x) * TILE, y * TILE, keys).setOrigin(0.5, 0).setDepth(4), keys, pad, touch }));
     this.g = this.add.graphics().setDepth(2.65); // sparks and health bars, over the characters
     this.hud = new Hud(this);
+    this.touch = new Touch(this);
     this.begin();
-    if (this.save.ms > 5000) this.hud.title('Welcome back', `${clockText(this.save.ms)} played. Esc opens the menu.`);
+    if (this.save.ms > 5000) this.hud.title('Welcome back', `${clockText(this.save.ms)} played.${controls.say(' Esc opens the menu.', ' Start opens the menu.', '')}`);
+    if (POCKET) { this.born = 1000; this.follow(0); this.show(startScreen); } // with the level behind it, not a black screen
 
     const on = (key: string, act: () => void) => this.input.keyboard!.on(`keydown-${key}`, (e: KeyboardEvent) => { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) act(); });
     on('M', toggleMute);
@@ -134,14 +141,32 @@ export class GameScene extends Phaser.Scene {
     const back = () => { if (this.stale && document.visibilityState === 'visible') location.reload(); }; // with the newer save
     addEventListener('focus', back);
     document.addEventListener('visibilitychange', back);
-    // Nobody is playing while another window is in front.
-    addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus() && this.playing) this.show(pauseScreen); }, 100));
+    // Nobody is playing while another window or app is in front.
+    const pause = () => { if (this.playing) this.show(pauseScreen); };
+    addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) pause(); }, 100));
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') return; pause(); if (this.unsaved) this.store(); }); // phones may never come back
+    if (!POCKET) return;
+    // Nor while a phone is held upright, or right after its full screen has ended.
+    UPRIGHT.addEventListener('change', () => { if (UPRIGHT.matches) pause(); });
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) pause(); });
+    const turn = document.querySelector<HTMLButtonElement>('#turn button')!;
+    turn.hidden = !CAN_FILL; turn.onclick = fullScreen; // which turns the picture by itself
   }
   private get playing() { return !this.screen && this.deadFor < 0 && !this.won; }
 
   /** Open a menu, or close it. */
-  show(make: (s: GameScene) => Screen) { this.close(); this.screen = make(this); }
+  show(make: (s: GameScene) => Screen) { this.close(); this.maker = make; this.thumbs = controls.by === 'touch'; this.screen = make(this); }
   close() { this.screen?.destroy(); this.screen = null; controls.clear(); }
+
+  /** The screen has changed: a phone was turned, or full screen came or went. */
+  refit() {
+    this.touch?.settle();
+    if (!this.player || this.width === VIEW.w) return;
+    this.width = VIEW.w;
+    this.cam = this.cameraTarget();
+    this.follow(0);
+    if (this.screen) this.show(this.maker);
+  }
 
   buy(id: string, cost: number) {
     this.save.scrap -= cost;
@@ -341,6 +366,7 @@ export class GameScene extends Phaser.Scene {
     // After a long stall the game slows down rather than jumping ahead.
     this.lag = Math.abs(delta - STEP) < 2 ? STEP : Math.min(this.lag + delta, 3 * STEP);
     for (; this.lag > STEP - 0.01; this.lag -= STEP) if (!this.screen) this.tick();
+    if (this.screen && this.thumbs !== (controls.by === 'touch')) this.show(this.maker); // thumbs need bigger buttons than a mouse
     if (this.screen) this.screen.update(delta);
     else if (controls.menu.includes('pause') && this.playing) this.show(pauseScreen);
     else controls.menu.length = 0;
@@ -539,13 +565,15 @@ export class GameScene extends Phaser.Scene {
 
   // --- camera ------------------------------------------------------------------
   private cameraTarget() {
-    const p = this.player;
-    if (this.boss) return { x: clamp(p.cx - VIEW.w / 2, (ARENA.left - 1) * TILE, (ARENA.right + 1) * TILE - VIEW.w), y: ARENA.floor * TILE - 280 };
+    const p = this.player, { w } = VIEW;
+    /** Keep the view between two places, or in the middle if it is wider than what lies between them. Never beyond the world. */
+    const within = (x: number, from: number, to: number) => clamp(to - from <= w ? (from + to - w) / 2 : clamp(x, from, to - w), 0, WORLD.w * TILE - w);
+    if (this.boss) return { x: within(p.cx - w / 2, (ARENA.left - 1) * TILE, (ARENA.right + 1) * TILE), y: ARENA.floor * TILE - 280 };
     const area = areaAt(p.cx / TILE), room = this.fights.find(f => f.state === 'on')?.room;
-    let x = clamp(p.cx + p.facing * 55 - VIEW.w / 2, 0, WORLD.w * TILE - VIEW.w);
+    let x = within(p.cx + p.facing * 55 - w / 2, 0, WORLD.w * TILE);
     let y = clamp(p.cy - 210, area.rows[0] * TILE, area.rows[1] * TILE - VIEW.h);
     if (room) {
-      x = room.w <= VIEW.w ? room.x + room.w / 2 - VIEW.w / 2 : clamp(x, room.x, room.x + room.w - VIEW.w);
+      x = within(x, room.x, room.x + room.w);
       if (room.h > VIEW.h) y = clamp(y, room.y, room.y + room.h - VIEW.h);
     }
     return { x, y };
@@ -618,8 +646,9 @@ export class GameScene extends Phaser.Scene {
     const dead = this.deadFor >= 0 && !this.won;
     this.hud.fade = dead ? clamp((this.deadFor - 500) / 600, 0, 1) : clamp(1 - this.born / 350, 0, 1);
     this.hud.draw(this.screen ? 0 : delta, dead);
-    for (const h of this.hints) h.label.setText(controls.pad ? h.pad : h.keys).setAlpha(1 - this.hud.heading);
+    for (const h of this.hints) h.label.setText(controls.say(h.keys, h.pad, h.touch)).setAlpha(1 - this.hud.heading);
     if (this.photo) { this.hud.hide(); this.player.hide(); }
+    this.touch!.update(delta);
   }
 
   /** For the results at the end. */

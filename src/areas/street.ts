@@ -24,7 +24,7 @@ export const street: Area = {
   hints: [[5, 9.6, 'Armoured: hit it from behind\nor just after it slams']],
   look: {
     tiles: 'street-tiles', sheets: ['street-props'],
-    window: [0, 14], reach: [3, 0], // the open top of the metro shaft
+    window: [0, 14], reach: [3, 0], above: 0x292c40, // the open top of the metro shaft
     hidden: [[15, 13, 2, 1]], standing: [[15, 13, 2, 1], [27, 12, 3, 2], [31, 10, 5, 4]],
     second: [[27, 12, 3, 2], [31, 10, 5, 4]],
     backdrops: [

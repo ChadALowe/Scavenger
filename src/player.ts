@@ -32,7 +32,7 @@ export class Player extends Mover {
   private swung = false;
   private chipped = false; // this swing has hit the scenery
   private landed = 0;    // ms left of the landing pose
-  private shooting = 0;  // ms since the last shot
+  private shooting = 999;  // ms since the last shot
   private stride = 0;    // px run, drives the run cycle so feet match speed
   private readonly sprite: Phaser.GameObjects.Image;
   private readonly ghosts: Phaser.GameObjects.Image[];

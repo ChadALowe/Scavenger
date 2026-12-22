@@ -64,8 +64,8 @@ export interface Area {
   omen?: { at: Box; floor: number; behind: number };
   /** Hidden corners, counted when the hero first steps in. */
   secrets?: Box[];
-  /** Texts in the level. `pad` is shown instead to anyone playing with a gamepad. */
-  hints?: [x: number, y: number, text: string, pad?: string][];
+  /** Texts in the level. `pad` is shown instead to anyone playing with a gamepad, `touch` to anyone using the on-screen controls. */
+  hints?: [x: number, y: number, text: string, pad?: string, touch?: string][];
   look: {
     tiles: string;
     /** Prop sheets in public/art; their slices are the names used in `props`. */
@@ -85,6 +85,8 @@ export interface Area {
     window?: [top: number, bottom: number];
     /** Tiles the backdrops also show beyond the left and right edges, for open borders between areas. */
     reach?: [left: number, right: number];
+    /** Colour of the sky above its picture, for whoever looks over from a higher area next door. */
+    above?: number;
     /** Camera row the backdrops are lined up for. */
     level?: number;
     props?: Prop[];

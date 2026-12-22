@@ -1,48 +1,82 @@
-// Screens that stop the game while they are open: the pause menu and the results. The workbench is in shop.ts.
+// Screens that stop the game while they are open: the start on a phone, the pause menu and the results. The workbench is in shop.ts.
 import type { GameScene } from './scene';
 import { controls } from './controls';
-import { List, Page } from './menu';
+import { List, Page, beside, type Item } from './menu';
 import { INK } from './text';
 import { isBlocked, isMuted, toggleMute } from './sfx';
-import { VIEW } from './view';
+import { POCKET, VIEW } from './view';
 
 export interface Screen { update(ms: number): void; destroy(): void }
 
 export const clockText = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+// --- full screen ---------------------------------------------------------------
+/** iPhones have no full screen for web pages, and on iPads a swipe down ends it. There the game can be put on the home screen instead. */
+const APPLE = POCKET && 'standalone' in navigator;
+/** Opened from the home screen of a phone, with no browser around it. */
+const INSTALLED = POCKET && (matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || (navigator as { standalone?: boolean }).standalone === true);
+export const CAN_FILL = document.fullscreenEnabled && !APPLE && !INSTALLED;
+let wanted = true; // on a phone, unless the player has switched it off
+
 export function fullScreen() {
-  if (document.fullscreenElement) void document.exitFullscreen();
-  else document.documentElement.requestFullscreen().catch(() => { /* not allowed in some embeds */ });
+  if (document.fullscreenElement) { void document.exitFullscreen(); return; }
+  const { orientation } = screen as { orientation?: { lock?: (to: string) => Promise<void> } };
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => (POCKET ? orientation?.lock?.('landscape') : undefined)).catch(() => { /* not allowed in some embeds, and not every phone can lock its screen */ });
+}
+/** Playing goes on: on a phone that means on the whole screen. */
+function play(s: GameScene) { s.close(); if (POCKET && CAN_FILL && wanted && !document.fullscreenElement) fullScreen(); }
+
+// --- screens -------------------------------------------------------------------
+/** Browsers allow full screen and sound only after a tap, so on a phone the game starts with one. */
+export function startScreen(s: GameScene): Screen {
+  const page = new Page(s), mid = VIEW.w / 2;
+  page.shade(0.6);
+  page.text(mid, 88, 'Scavenger', INK.bright, 'title').setOrigin(0.5, 0).setScale(3);
+  const tap = page.text(mid, 196, controls.say('Press Enter to play', 'Press A to play', 'Tap to play'), INK.gold, 'title').setOrigin(0.5, 0);
+  if (APPLE && !INSTALLED) page.text(mid, VIEW.h - 52, 'For full screen: tap Share, then Add to Home Screen', INK.plain).setOrigin(0.5, 0);
+  let t = 0;
+  return {
+    update(ms) {
+      tap.setAlpha((t += ms) % 1300 < 900 ? 1 : 0.4);
+      if (controls.menu.some(k => k === 'ok' || k === 'click' || k === 'pause')) play(s);
+    },
+    destroy() { page.destroy(); },
+  };
 }
 
-/** What it does, the keys, the gamepad button, and the upgrade it needs. */
-const KEYS: [what: string, keys: string, pad: string, needs?: string][] = [
-  ['Move', 'A D or arrows', 'Stick'], ['Jump', 'Space or W', 'A'], ['Attack', 'J or X', 'X'], ['Shoot', 'K or C', 'Y'], ['Dodge', 'L or Shift', 'B'], ['Drop down', 'S on a ledge', 'Down'],
-  ['Workbench', 'E at a camp', 'Up'], ['Field kit', 'E', 'Up', 'kit'], ['Plunge', 'S and J in the air', 'Down and X', 'plunge'], ['Breach round', 'Hold K', 'Hold Y', 'breach'],
+/** What it does, the keys, the gamepad button, how with thumbs where that is not plain to see, and the upgrade it needs. */
+const KEYS: [what: string, keys: string, pad: string, touch: string, needs?: string][] = [
+  ['Move', 'A D or arrows', 'Stick', 'Slide your left thumb'], ['Jump', 'Space or W', 'A', 'Hold to go higher'], ['Attack', 'J or X', 'X', 'Hold to keep swinging'], ['Shoot', 'K or C', 'Y', ''], ['Dodge', 'L or Shift', 'B', ''],
+  ['Drop down', 'S on a ledge', 'Down', 'Pull the stick down'], ['Workbench', 'E at a camp', 'Up', 'Tools, at a camp'], ['Field kit', 'E', 'Up', 'Shows when you are hurt', 'kit'],
+  ['Plunge', 'S and J in the air', 'Down and X', 'In the air: stick down, Attack', 'plunge'], ['Breach round', 'Hold K', 'Hold Y', 'Hold Shoot', 'breach'],
 ];
+const SURE = () => controls.say('Erase progress? Press again', 'Erase progress? Press again', 'Erase all? Tap again');
 
 export function pauseScreen(s: GameScene): Screen {
-  const page = new Page(s), x = 104, y = 58, w = 432, h = 244;
+  const page = new Page(s), touch = controls.by === 'touch', w = touch ? 572 : 432, h = touch ? 296 : 244, x = (VIEW.w - w) / 2, y = touch ? 32 : 58;
   page.shade(0.6);
   page.plate('panel', x, y, w, h);
   page.text(VIEW.w / 2, y + 16, 'Paused', INK.bright, 'title').setOrigin(0.5, 0);
+  const full: Item = { text: 'Full screen', value: () => (document.fullscreenElement ? 'on' : 'off'), act: () => { wanted = !document.fullscreenElement; fullScreen(); } };
   const list = new List(page, [
-    { text: 'Resume', act: () => s.close() },
-    { text: 'Back to the last camp', act: () => { s.close(); s.retry(); } },
-    { text: 'Sound', value: () => (isMuted() ? 'off' : isBlocked() ? 'press a key' : 'on'), act: () => { toggleMute(); } },
-    { text: 'Full screen', value: () => (document.fullscreenElement ? 'on' : 'off'), act: fullScreen },
-    { text: 'New game', sure: 'Erase progress? Press again', act: () => { s.close(); s.restart(); } },
-  ], x + 22, y + 52, 168);
-  KEYS.filter(k => !k[3] || s.save.upgrades[k[3]]).forEach(([what, keys, pad], i) => { page.text(x + 232, y + 50 + i * 16, what, INK.dim); page.text(x + 312, y + 50 + i * 16, controls.pad ? pad : keys); });
+    { text: 'Resume', act: () => play(s) },
+    { text: 'Back to the last camp', act: () => { play(s); s.retry(); } },
+    { text: 'Sound', value: () => (isMuted() ? 'off' : isBlocked() ? controls.say('press a key', 'press a key', 'tap') : 'on'), act: () => { toggleMute(); } },
+    ...(CAN_FILL ? [full] : []),
+    { text: 'New game', sure: SURE(), act: () => { play(s); s.restart(); } },
+  ], x + 22, y + (touch ? 58 : 52), touch ? 266 : 168, touch ? 38 : 18);
+  const kx = x + (touch ? 322 : 232), gap = touch ? 20 : 16;
+  KEYS.filter(k => (!k[4] || s.save.upgrades[k[4]]) && (!touch || k[3])).forEach(([what, keys, pad, thumb], i) => { page.text(kx, y + 50 + i * gap, what, INK.dim); page.text(kx + 80, y + 50 + i * gap, controls.say(keys, pad, thumb)); });
   const { found } = s, line = [`Time ${clockText(s.save.ms)}`, `Deaths ${s.save.deaths}`, `Scrap finds ${found.got}/${found.all}`, `Secrets ${found.secrets}/${found.allSecrets}`];
   page.text(VIEW.w / 2, y + h - 30, line.join('     '), INK.good).setOrigin(0.5, 0);
   return {
-    update() { if (controls.menu.some(k => k === 'back' || k === 'pause')) s.close(); else list.update(); },
+    update() { if (controls.menu.some(k => k === 'back' || k === 'pause') || (touch && beside(x, y, w, h))) play(s); else list.update(); },
     destroy() { page.destroy(); },
   };
 }
 
 export function resultsScreen(s: GameScene): Screen {
-  const page = new Page(s), x = 160, y = 54, w = 320, h = 252, { found } = s;
+  const page = new Page(s), touch = controls.by === 'touch', w = touch ? 372 : 320, h = touch ? 272 : 252, x = (VIEW.w - w) / 2, y = touch ? 44 : 54, { found } = s;
   page.shade(0.55);
   page.plate('panel', x, y, w, h);
   page.text(VIEW.w / 2, y + 20, 'Way clear', INK.bright, 'title').setOrigin(0.5, 0);
@@ -58,9 +92,9 @@ export function resultsScreen(s: GameScene): Screen {
         if ((wait -= ms) > 0) { controls.menu.length = 0; return; }
       }
       list ??= new List(page, [
-        { text: 'Keep exploring', act: () => { s.close(); s.retry(); } },
-        { text: 'New game', sure: 'Erase progress? Press again', act: () => { s.close(); s.restart(); } },
-      ], x + 64, y + h - 72, 190, 20);
+        { text: 'Keep exploring', act: () => { play(s); s.retry(); } },
+        { text: 'New game', sure: SURE(), act: () => { play(s); s.restart(); } },
+      ], x + (touch ? 46 : 64), y + h - (touch ? 90 : 72), touch ? 280 : 190, touch ? 38 : 20);
       list.update();
     },
     destroy() { page.destroy(); },

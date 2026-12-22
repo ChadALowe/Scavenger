@@ -24,10 +24,10 @@ export const metro: Area = {
   ],
   secrets: [[42, 10, 8, 4]],
   hints: [
-    [5, 20.4, 'Move: A D or arrows\nJump: Space (hold = higher)', 'Move: Stick\nJump: A (hold = higher)'],
+    [5, 20.4, 'Move: A D or arrows\nJump: Space (hold = higher)', 'Move: Stick\nJump: A (hold = higher)', 'Move: slide your left thumb\nJump: hold = higher'],
     [13, 20.4, 'Jump the water'],
-    [23, 19.4, 'Attack: J or X (press 3 times)\nDodge: L or Shift', 'Attack: X (press 3 times)\nDodge: B'],
-    [34, 19.6, 'Shoot: K or C\nBlade hits reload the gun\nSwing at bullets to return them', 'Shoot: Y\nBlade hits reload the gun\nSwing at bullets to return them'],
+    [23, 19.4, 'Attack: J or X (press 3 times)\nDodge: L or Shift', 'Attack: X (press 3 times)\nDodge: B', 'Attack: tap 3 times, or hold\nDodge: slip right past them'],
+    [34, 19.6, 'Shoot: K or C\nBlade hits reload the gun\nSwing at bullets to return them', 'Shoot: Y\nBlade hits reload the gun\nSwing at bullets to return them', 'Shoot from far away\nBlade hits reload the gun\nSwing at bullets to return them'],
     [44, 18.8, 'Camps save the game.\nBuild upgrades from your scrap here'],
     [50.6, 21.5, 'Jump off\nthe walls'],
   ],
