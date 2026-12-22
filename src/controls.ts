@@ -1,3 +1,5 @@
+import { wake } from './sfx';
+
 const ACTIONS = ['left', 'right', 'down', 'jump', 'attack', 'shoot', 'dodge', 'use'] as const;
 export type Action = typeof ACTIONS[number];
 const KEYS: Record<string, Action> = {
@@ -16,6 +18,8 @@ const MENU: Record<string, MenuKey> = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   Enter: 'ok', Space: 'ok', KeyJ: 'ok', KeyX: 'ok', KeyE: 'ok', Escape: 'pause', KeyP: 'pause', Backspace: 'back', KeyL: 'back',
 };
+/** These go on moving the cursor while a key is held. Anything else counts once, so nothing is bought or erased by accident. */
+const REPEATS: readonly MenuKey[] = ['up', 'down', 'left', 'right'];
 const PAD_MENU: Record<number, MenuKey> = { 0: 'ok', 1: 'back', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const flags = () => Object.fromEntries(ACTIONS.map(a => [a, false])) as Record<Action, boolean>;
 
@@ -33,7 +37,8 @@ class Controls {
   private nudged = false;
   /** Whether the last button came from a gamepad, so hints can name the right one. */
   pad = false;
-  private padDown = new Set<number>();
+  private padMenu = new Set<MenuKey>(); // held on any gamepad
+  private padBusy = false;
   private age = Object.fromEntries(ACTIONS.map(a => [a, Infinity])) as Record<Action, number>;
 
   constructor() {
@@ -47,7 +52,8 @@ class Controls {
       if (e.code in KEYS) e.preventDefault();
       this.pad = false;
       if (!e.repeat) press(e.code);
-      if (MENU[e.code]) this.menu.push(MENU[e.code]);
+      const key = MENU[e.code];
+      if (key && (!e.repeat || REPEATS.includes(key))) this.menu.push(key);
     });
     addEventListener('keyup', e => this.down.delete(e.code));
     addEventListener('mousedown', e => {
@@ -73,18 +79,20 @@ class Controls {
     this.mouse.moved = this.nudged; this.nudged = false;
     for (const code of this.down) if (KEYS[code]) now[KEYS[code]] = true;
     for (const a of this.virtual) now[a] = true;
+    const menu = new Set<MenuKey>();
+    let busy = false;
     for (const pad of navigator.getGamepads?.() ?? []) {
       if (!pad) continue;
-      for (const [i, a] of Object.entries(PAD)) if (pad.buttons[Number(i)]?.pressed) now[a] = true;
-      for (const i of Object.keys(PAD_MENU).map(Number)) {
-        const on = !!pad.buttons[i]?.pressed;
-        if (on && !this.padDown.has(i)) { this.menu.push(PAD_MENU[i]); this.pad = true; }
-        if (on) this.padDown.add(i); else this.padDown.delete(i);
-      }
-      if (pad.axes[0] < -0.35) now.left = true;
-      if (pad.axes[0] > 0.35) now.right = true;
-      if (pad.axes[1] > 0.6) now.down = true;
+      pad.buttons.forEach((b, i) => { if (b.pressed) { busy = true; if (PAD[i]) now[PAD[i]] = true; if (PAD_MENU[i]) menu.add(PAD_MENU[i]); } });
+      const [x = 0, y = 0] = pad.axes;
+      if (x < -0.35) now.left = true;
+      if (x > 0.35) now.right = true;
+      if (y > 0.6) now.down = true;
+      if (Math.max(Math.abs(x), Math.abs(y)) > 0.6) { busy = true; menu.add(Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down'); }
     }
+    for (const k of menu) if (!this.padMenu.has(k)) this.menu.push(k);
+    if (busy && !this.padBusy) { this.pad = true; wake(); }
+    this.padMenu = menu; this.padBusy = busy;
     for (const a of ACTIONS) if ((now[a] && !this.held[a]) || this.tapped.has(a)) this.age[a] = 0;
     this.tapped.clear();
     this.held = now;

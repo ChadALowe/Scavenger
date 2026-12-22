@@ -7,6 +7,7 @@ import { clamp } from './geom';
 import { addProp } from './scenery';
 import { INK, label, pinned } from './text';
 import { UPGRADES, priceOf } from './upgrades';
+import { isBlocked, isMuted } from './sfx';
 
 type Img = Phaser.GameObjects.Image;
 type Txt = Phaser.GameObjects.BitmapText;
@@ -26,6 +27,9 @@ export class Hud {
   private readonly card: { main: Txt; sub: Txt; rules: Img[]; t: number };
   private readonly boss: { frame: Phaser.GameObjects.NineSlice; name: Txt };
   private readonly prompt: { key: Img; letter: Txt; text: Txt };
+  private readonly mend: { key: Img; letter: Txt }; // the button for a field kit
+  private readonly quiet: Txt;
+  private quietFor = 0; // ms the browser has been keeping the sound off
   private readonly died: Txt;
   private readonly veil: Phaser.GameObjects.Rectangle;
   /** 0 clear, 1 black. The scene sets it around a respawn. */
@@ -48,13 +52,15 @@ export class Hud {
       name: pinned(s, VIEW.w / 2, VIEW.h - 40, 'Salvage machine', 'text', INK.bright).setOrigin(0.5, 0),
     };
     this.prompt = { key: addProp(s, 'key', 0, 0).setDepth(4.9), letter: label(s, 0, 0, 'E', 'text', INK.bright).setOrigin(0.5).setDepth(5), text: label(s, 0, 0, '', 'text', INK.bright).setOrigin(0, 0.5).setDepth(5) };
+    this.mend = { key: addProp(s, 'key', 0, 13).setScrollFactor(0).setDepth(11), letter: pinned(s, 0, 13, 'E', 'text', INK.bright, 11.1).setOrigin(0.5) };
+    this.quiet = pinned(s, 8, VIEW.h - 18, 'Press any key for sound');
     this.veil = s.add.rectangle(0, 0, VIEW.w, VIEW.h, 0x0b0d10).setOrigin(0).setScrollFactor(0).setDepth(10.2);
     this.died = pinned(s, VIEW.w / 2, 150, 'You died', 'title', INK.bad).setOrigin(0.5, 0);
   }
 
   /** Until the next draw. */
   hide() {
-    const all = [...this.hp, ...this.ammo, ...this.kits, this.count, this.plus, this.card.main, this.card.sub, ...this.card.rules, this.boss.frame, this.boss.name, ...Object.values(this.prompt), this.veil, this.died, ...this.fixed];
+    const all = [...this.hp, ...this.ammo, ...this.kits, this.count, this.plus, this.card.main, this.card.sub, ...this.card.rules, this.boss.frame, this.boss.name, ...Object.values(this.prompt), ...Object.values(this.mend), this.quiet, this.veil, this.died, ...this.fixed];
     this.g.clear();
     for (const o of all) o.setVisible(false);
   }
@@ -72,12 +78,17 @@ export class Hud {
     // Health and shots
     const row = (list: Img[], n: number, x: number, y: number, step: number) => {
       while (list.length < n) list.push(addProp(s, 'hp-on', x + list.length * step, y).setOrigin(0).setScrollFactor(0).setDepth(11));
-      list.forEach((o, i) => o.setVisible(i < n));
+      list.forEach((o, i) => o.setX(x + i * step).setVisible(i < n)); // an upgrade can move them along
     };
     row(this.hp, s.stats.maxHp, 8, 8, 11);
     row(this.ammo, s.stats.maxAmmo, 10, 22, 6);
     row(this.kits, s.stats.kits, 14 + s.stats.maxHp * 11, 8, 13);
     this.kits.forEach((o, i) => o.setFrame(i < p.kits ? 'kit-on' : 'kit-off'));
+    // Badly hurt, with a kit to spare: say which button it is.
+    const x = 23 + s.stats.maxHp * 11 + s.stats.kits * 13, hurt = p.kits > 0 && p.hp <= 3 && !dead && !s.bench && !s.screen;
+    this.mend.key.setX(x).setVisible(hurt); this.mend.letter.setText(controls.pad ? '+' : 'E').setX(x + 1).setVisible(hurt);
+    this.quietFor = controls.pad && isBlocked() && !isMuted() ? this.quietFor + dt : 0; // some browsers want a key or a click first
+    this.quiet.setVisible(this.quietFor > 600);
     const low = p.hp <= 2 && !dead && Math.floor(s.clock / 260) % 2 === 0;
     const fading = p.pale > 0 && (p.paleFor > 1500 || Math.floor(p.paleFor / 130) % 2 === 0); // about to be lost for good
     this.hp.forEach((o, i) => o.setFrame(i >= p.hp ? (i < p.hp + p.pale && fading ? 'hp-pale' : 'hp-off') : i >= 6 ? 'hp-more' : 'hp-on').setTint(low && i < p.hp ? 0xffb0a0 : 0xffffff));

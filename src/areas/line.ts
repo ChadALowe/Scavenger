@@ -29,10 +29,10 @@ export const line: Area = {
   ],
   cracked: [[124, -5, 1, 3]],
   platforms: [
-    [28, -12, 2, 'bare'],
+    [19.6, -16.4, 3.2, 'bare'], [28, -12, 2, 'bare'], // the first is the top of the lockers
     [35, -16, 2, 'bare'], [40, -18, 2, 'bare'], [46, -18, 2, 'bare'], [40, -16, 2, 'bare'], [46, -16, 2, 'bare'],
     [76, -16, 3], [88, -16, 3], [81, -18, 5], [102, -16, 3, 'bare'],
-    [120, -11, 2, 'bare'], [122, -8, 2, 'bare'], [120, -5, 2, 'bare'], [122, -2, 2, 'bare'], [120, 1, 4, 'bare'],
+    [120, -11, 2, 'bare'], [122, -8, 2, 'bare'], [120, -5, 2, 'bare'], [122, -2, 2, 'bare'], [120, 1, 2, 'bare'],
     [122, 5, 2, 'bare'], [120, 8, 2, 'bare'], [122, 11, 2, 'bare'], [120, 15, 2, 'bare'],
   ],
   crumbles: [[56, -14, 2, 'l-ties'], [60, -14, 2, 'l-ties'], [64, -14, 2, 'l-ties']],
@@ -62,7 +62,7 @@ export const line: Area = {
     [50.4, -18, 5], [20.5, -10, 25], [126.4, -2, 25],
   ],
   secrets: [[19, -12, 7, 2], [125, -5, 4, 3]],
-  hints: [[13, -19.4, 'Magpies drop charges.\nHit one while it glows,\nor knock its charge away']],
+  hints: [[11.5, -18.2, 'Magpies drop charges.\nHit one while it glows,\nor knock its charge away']],
   look: {
     tiles: 'line-tiles', sheets: ['line-props', 'line-train', 'line-junction', 'line-under', 'line-walls', 'line-wreck'],
     pictures: ['line-tower', 'line-legs', 'line-canopy', 'line-pier', 'line-hang'],
@@ -101,9 +101,8 @@ export const line: Area = {
       ...[35, 53, 69, 93, 114].map((x): Prop => ['line-pier', x, -12, { hang: true, depth: 1.1 }]),
       ['line-hang', 122, -17, { hang: true }], ['l-bent', 120.6, -14.1, { hang: true, depth: 0.9 }], ['l-wheels', 125.87, -16, { hang: true }],
       ['l-wall-roof', 119.5, -12, { hang: true, depth: 1.1 }], ['l-wall-floor1', 124.5, -17, { hang: true, depth: 1.1 }], ['l-wall-floor2', 124.5, -2, { hang: true, depth: 1.1 }],
-      ...[-11, -5, 8, 15].map((y): Prop => ['l-rack', 121, y, { hang: true, depth: 1.2 }]),
+      ...[-11, -5, 1, 8, 15].map((y): Prop => ['l-rack', 121, y, { hang: true, depth: 1.2 }]),
       ...[-8, -2, 5, 11].map((y): Prop => ['l-seat', 123, y, { hang: true, depth: 1.2 }]),
-      ['l-partition', 122, 1, { hang: true, depth: 1.2 }],
       ['l-hammock', 127, -2], ['l-passage', 125, 18],
     ],
   },

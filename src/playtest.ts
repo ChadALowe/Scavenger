@@ -203,7 +203,7 @@ export function playthrough(seed: number, o: Run = {}) {
       if (p.kits > 0 && p.hp <= Math.min(s.stats.maxHp - 2, 3) && p.grounded && gap > 220 && !s.bench) { if (pulse) keys.add('use'); return true; }
       if (!near) return false;
       // The heavy round, when there is room to charge it at someone who can take it.
-      if (has('breach') && near.hp >= 8 && side === p.facing && gap > 70 && gap < 330 && Math.abs(near.cy - p.cy) < 50 && p.state === 'move' && p.ammo >= (p.aim > 0 ? 3 : 4)) { if (!p.charged) keys.add('shoot'); return true; }
+      if (has('breach') && near.hp >= 8 && side === p.facing && gap > 70 && gap < 330 && Math.abs(near.cy - p.cy) < 50 && p.state === 'move' && p.ammo >= (p.aim > 0 ? 2 : 3)) { if (!p.charged) keys.add('shoot'); return true; }
       if (['charge', 'leap', 'slam'].includes(near.state) && gap < 75) { go(side); if (pulse) keys.add('dodge'); return true; }
       if (near.w === 50 && near.state === 'tell' && near.t > 380 && gap < 80) { go(side); if (pulse) keys.add('dodge'); return true; }
       if (gap < 40 && Math.abs(near.cy - p.cy) < 60) {

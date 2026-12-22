@@ -64,7 +64,8 @@ export interface Area {
   omen?: { at: Box; floor: number; behind: number };
   /** Hidden corners, counted when the hero first steps in. */
   secrets?: Box[];
-  hints?: [x: number, y: number, text: string][];
+  /** Texts in the level. `pad` is shown instead to anyone playing with a gamepad. */
+  hints?: [x: number, y: number, text: string, pad?: string][];
   look: {
     tiles: string;
     /** Prop sheets in public/art; their slices are the names used in `props`. */
@@ -75,6 +76,10 @@ export interface Area {
     second?: Box[];
     /** Solids that a prop stands in for, so no tiles are drawn. */
     hidden?: Box[];
+    /** Solids that stand on the ground. Its surface runs on beneath them. */
+    standing?: Box[];
+    /** Columns of the fill row without patches, used deep inside walls. Otherwise the patches line up into stripes there. */
+    plain?: number[];
     backdrops: Backdrop[];
     /** Rows that show the backdrops, if not all of them. */
     window?: [top: number, bottom: number];

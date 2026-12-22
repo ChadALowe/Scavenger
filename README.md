@@ -17,7 +17,7 @@ A side-scrolling action game for the browser. Six areas in one long level, four 
 | Workbench, field kit | E, Enter | D-pad up |
 | Pause menu | Esc, P | Start |
 
-M mute, F full screen, T live tuning. The pause menu also lists the moves you have built.
+M mute, F full screen. The pause menu also lists the moves you have built, and it opens by itself when another window comes to the front.
 
 Camps save the game in the browser (`localStorage`). "New game" in the pause menu starts over.
 
@@ -25,7 +25,7 @@ Camps save the game in the browser (`localStorage`). "New game" in the pause men
 
 - `src/areas/`: one file per area, with its layout, enemies, secrets and look. `area.ts` explains the format, and `src/level.ts` puts the areas in order
 - `src/upgrades.ts`: names, prices and texts of the upgrades. What they do is in `src/player.ts`: search for `has('`
-- `src/tuning.ts`: movement and combat numbers
+- `src/tuning.ts`: movement and combat numbers. With `npm run dev`, T opens sliders for them in the running game
 - `src/enemies.ts`: enemy and boss behaviour
 - `src/world.ts`: lifts, crumbling floors, steam, crates and everything else in the level that changes
 - `src/shop.ts`, `src/screens.ts`, `src/hud.ts`: workbench, menus, and what is drawn over the game

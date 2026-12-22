@@ -13,7 +13,7 @@ import { T, toggleTuningPanel } from './tuning';
 import { sfx, toggleMute } from './sfx';
 import { VIEW } from './view';
 import { Campfire, addSprite, loadArt, setPose, type Pose } from './art';
-import { fresh, loadSave, writeSave, type Save } from './save';
+import { SAVE_KEY, fresh, loadSave, writeSave, type Save } from './save';
 import { statsFor, type Stats } from './upgrades';
 import { Hud } from './hud';
 import { clockText, fullScreen, pauseScreen, resultsScreen, type Screen } from './screens';
@@ -70,7 +70,7 @@ export class GameScene extends Phaser.Scene {
   private scenery!: Scenery;
   private fixtures?: Fixtures;
   private fires: Campfire[] = [];
-  private hints: Phaser.GameObjects.BitmapText[] = [];
+  private hints: { label: Phaser.GameObjects.BitmapText; keys: string; pad: string }[] = [];
   private hud!: Hud;
   private lag = 0; // ms of real time not simulated yet
   private drawn = 0; // game time when the last picture was drawn
@@ -86,6 +86,8 @@ export class GameScene extends Phaser.Scene {
   private wonFor = 0;
   private born = 0; // ms since the hero stood up
   private unsaved = 0;
+  private stale = false;   // another tab has saved since: this one must not overwrite that
+  private missing = false; // a file did not arrive
   private area = '';
   private shaking = { amount: 0, left: 0, total: 1 };
   private cam = { x: 0, y: 0 };
@@ -97,25 +99,45 @@ export class GameScene extends Phaser.Scene {
     const bar = this.add.graphics(), x = VIEW.w / 2 - 60, y = VIEW.h / 2 - 2;
     this.load.on('progress', (done: number) => bar.clear().fillStyle(0x2a3137).fillRect(x, y, 120, 4).fillStyle(0xc3cdc9).fillRect(x, y, Math.round(120 * done), 4));
     this.load.once('complete', () => bar.destroy());
+    this.load.on('loaderror', () => { this.missing = true; });
     loadArt(this); loadScenery(this); loadFonts(this);
   }
 
   create() {
+    // A file is missing: get the whole page once more. If that does not help and the game cannot do without it, say so.
+    const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    if (this.missing && visit?.type !== 'reload') { this.scene.pause(); location.reload(); return; }
+    try { this.build(); } catch (e) {
+      this.scene.pause();
+      document.getElementById('game')!.innerHTML = '<p>The game could not be loaded.<br>Please reload the page to try again.</p>';
+      throw e;
+    }
+  }
+
+  private build() {
     makeFonts(this);
     this.scenery = new Scenery(this, new World().grid);
     this.fires = CAMPS.slice(1).map(c => new Campfire(this, c.x * TILE, c.y * TILE)); // the first is only where the story starts
-    this.hints = gather(a => a.hints, ([x, y, text], a) => label(this, (x + a.x) * TILE, y * TILE, text).setOrigin(0.5, 0).setDepth(4));
+    this.hints = gather(a => a.hints, ([x, y, keys, pad = keys], a) => ({ label: label(this, (x + a.x) * TILE, y * TILE, keys).setOrigin(0.5, 0).setDepth(4), keys, pad }));
     this.g = this.add.graphics().setDepth(2.65); // sparks and health bars, over the characters
     this.hud = new Hud(this);
     this.begin();
     if (this.save.ms > 5000) this.hud.title('Welcome back', `${clockText(this.save.ms)} played. Esc opens the menu.`);
 
-    const keys = this.input.keyboard!;
-    keys.on('keydown-M', () => toggleMute());
-    keys.on('keydown-T', () => toggleTuningPanel());
-    keys.on('keydown-F', fullScreen);
-    addEventListener('pagehide', () => this.store());
+    const on = (key: string, act: () => void) => this.input.keyboard!.on(`keydown-${key}`, (e: KeyboardEvent) => { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) act(); });
+    on('M', toggleMute);
+    on('F', fullScreen);
+    if (import.meta.env.DEV) on('T', toggleTuningPanel); // not on the website
+
+    addEventListener('pagehide', () => { if (this.unsaved) this.store(); });
+    addEventListener('storage', e => { if (e.key === SAVE_KEY || e.key === null) this.stale = true; });
+    const back = () => { if (this.stale && document.visibilityState === 'visible') location.reload(); }; // with the newer save
+    addEventListener('focus', back);
+    document.addEventListener('visibilitychange', back);
+    // Nobody is playing while another window is in front.
+    addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus() && this.playing) this.show(pauseScreen); }, 100));
   }
+  private get playing() { return !this.screen && this.deadFor < 0 && !this.won; }
 
   /** Open a menu, or close it. */
   show(make: (s: GameScene) => Screen) { this.close(); this.screen = make(this); }
@@ -129,6 +151,13 @@ export class GameScene extends Phaser.Scene {
     this.store();
   }
 
+  /** Back to the last camp, keeping everything found since. */
+  retry() {
+    for (const b of this.bits) this.gain(b.amount); // still in the air
+    this.save.taken = [...this.taken];
+    this.begin();
+    this.store();
+  }
   /** Forget everything and start from the beginning. */
   restart() { this.save = fresh(); this.begin(); this.store(); }
 
@@ -198,9 +227,11 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
   private store() {
+    if (this.stale) return;
     this.save.taken = [...this.taken];
     this.unsaved = 0;
-    writeSave(this.save);
+    // Scrap in the air counts already, in case the page is closed before it lands.
+    writeSave({ ...this.save, scrap: this.bits.reduce((n, b) => n + b.amount, this.save.scrap) });
   }
 
   // --- effects ---------------------------------------------------------------
@@ -277,7 +308,7 @@ export class GameScene extends Phaser.Scene {
   }
   playerDied() { this.deadFor = 0; this.bench = null; this.save.deaths++; this.unsaved ||= 1; }
   bossDied() {
-    this.won = this.save.won = true;
+    this.won = true;
     this.shots = [];
     for (const e of [...this.enemies]) if (!e.dead) e.pierce(99, 1, 0); // its magpies fall with it
     this.store();
@@ -285,28 +316,33 @@ export class GameScene extends Phaser.Scene {
 
   private rest(i: number) {
     const c = CAMPS[i], isNew = this.save.camp !== c.id, p = this.player;
-    if (!isNew && !p.worn) return;
+    // Resting where they rested before only keeps the fights they won. Whoever else they beat is back after a death.
+    const kept = [...this.beaten].filter(id => isNew || id.startsWith('fight:'));
+    if (!isNew && !p.worn && !kept.length) return;
+    const quiet = !isNew && p.hp === this.stats.maxHp && p.kits === this.stats.kits; // only short of shells
     p.refill();
-    if (isNew) {
+    if (isNew || kept.length) {
       this.save.camp = c.id;
-      for (const id of this.beaten) this.cleared.add(id);
-      this.beaten.clear();
+      if (!this.save.camps.includes(c.id)) this.save.camps.push(c.id);
+      for (const id of kept) { this.cleared.add(id); this.beaten.delete(id); }
       this.save.cleared = [...this.cleared];
       this.store();
     }
+    if (quiet) return;
     this.say(c.x * TILE, c.y * TILE - 98, isNew ? 'Camp reached' : 'Rested');
     sfx.camp();
   }
 
   // --- loop ------------------------------------------------------------------
   update(_time: number, delta: number) {
+    if (!this.player) return; // a file is missing, and the page is about to load again
     controls.poll();
     // On a 60 Hz screen, frame times wobble around 16.7 ms: treat those as exactly one step, so motion stays even.
     // After a long stall the game slows down rather than jumping ahead.
     this.lag = Math.abs(delta - STEP) < 2 ? STEP : Math.min(this.lag + delta, 3 * STEP);
     for (; this.lag > STEP - 0.01; this.lag -= STEP) if (!this.screen) this.tick();
-    if (this.screen) this.screen.update();
-    else if (controls.menu.includes('pause') && this.deadFor < 0 && !this.won) this.show(pauseScreen);
+    if (this.screen) this.screen.update(delta);
+    else if (controls.menu.includes('pause') && this.playing) this.show(pauseScreen);
     else controls.menu.length = 0;
     if (this.unsaved && (this.unsaved += delta) > 1500) this.store();
     this.draw(delta);
@@ -322,7 +358,7 @@ export class GameScene extends Phaser.Scene {
     controls.tick(dt);
     this.born += dt;
     if (!this.won) this.save.ms += dt; else if ((this.wonFor += dt) > 2600) { this.show(resultsScreen); return; }
-    if (this.deadFor >= 0 && (this.deadFor += dt) > 1300) { for (const b of this.bits) this.gain(b.amount); this.save.taken = [...this.taken]; this.begin(); this.store(); return; }
+    if (this.deadFor >= 0 && !this.won && (this.deadFor += dt) > 1300) { this.retry(); return; } // a win still counts when both fall
     const { world, player: p } = this;
     world.step(dt, p.body);
     p.body.step(world.grid, world.ledges, dt);
@@ -357,7 +393,7 @@ export class GameScene extends Phaser.Scene {
       this.hud.title('SECRET FOUND', `${this.save.secrets.length} of ${SECRETS.length}`);
       sfx.camp();
     }
-    for (const o of OMENS) if (hits(r, o.rect) && this.take(o.id)) this.omen = { img: addSprite(this, 'boss', ['charge', 0], o.depth).setTint(0x7e8aa6), feet: o.feet, t: -500, steps: 0 };
+    for (const o of OMENS) if (hits(r, o.rect) && this.take(o.id)) this.omen = { img: addSprite(this, 'boss', ['charge', 0], o.depth).setTint(0x2b363d).setTintMode(Phaser.TintModes.FILL).setAlpha(0.7), feet: o.feet, t: -500, steps: 0 };
     // Jumping over the fire counts as reaching it, too, however high.
     const near = CAMPS.findIndex((c, i) => i > 0 && p.cx > c.x * TILE - 40 && p.cx < c.x * TILE + 92 && p.body.feet > c.y * TILE - 320 && p.body.feet < c.y * TILE + 16 && this.clear(p.cx, p.cy, p.cx, c.y * TILE - 8));
     this.bench = near > 0 && p.grounded && p.body.feet > CAMPS[near].y * TILE - 16 ? { x: CAMPS[near].x * TILE + 52, y: CAMPS[near].y * TILE } : null;
@@ -504,7 +540,7 @@ export class GameScene extends Phaser.Scene {
   // --- camera ------------------------------------------------------------------
   private cameraTarget() {
     const p = this.player;
-    if (this.boss) return { x: ARENA.left * TILE, y: ARENA.floor * TILE - 280 };
+    if (this.boss) return { x: clamp(p.cx - VIEW.w / 2, (ARENA.left - 1) * TILE, (ARENA.right + 1) * TILE - VIEW.w), y: ARENA.floor * TILE - 280 };
     const area = areaAt(p.cx / TILE), room = this.fights.find(f => f.state === 'on')?.room;
     let x = clamp(p.cx + p.facing * 55 - VIEW.w / 2, 0, WORLD.w * TILE - VIEW.w);
     let y = clamp(p.cy - 210, area.rows[0] * TILE, area.rows[1] * TILE - VIEW.h);
@@ -519,8 +555,10 @@ export class GameScene extends Phaser.Scene {
     this.cam.x += (t.x - this.cam.x) * kx;
     this.cam.y += (t.y - this.cam.y) * ky;
     const s = this.shaking, power = s.left > 0 ? s.amount * T.shake * s.left / s.total : 0;
-    const jitter = () => (Math.random() * 2 - 1) * power;
-    this.cameras.main.setScroll(Math.round(this.cam.x + jitter()), Math.round(this.cam.y + jitter()));
+    const jitter = () => Math.round((Math.random() * 2 - 1) * power);
+    // Rounds the hero's distance to the camera, not the camera itself, or they would tremble by a pixel while both move.
+    const { cx, body: { feet } } = this.player, off = (at: number, cam: number) => Math.round(at) - Math.round(at - cam);
+    this.cameras.main.setScroll(off(cx, this.cam.x) + jitter(), off(feet, this.cam.y) + jitter());
   }
 
   // --- drawing ---------------------------------------------------------------
@@ -547,7 +585,7 @@ export class GameScene extends Phaser.Scene {
     this.scenery.draw(cx, cy, VIEW, this.clock);
     this.fixtures!.draw(this.clock - this.drawn);
     this.drawn = this.clock;
-    this.fires.forEach((f, i) => f.draw(i < this.campIndex, this.clock));
+    this.fires.forEach((f, i) => f.draw(i < this.campIndex || this.save.camps.includes(CAMPS[i + 1].id), this.clock));
     for (const e of this.enemies) {
       e.draw();
       if (e.hp < e.maxHp && e !== this.boss) {
@@ -577,10 +615,10 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(charged ? (this.clock % 160 < 80 ? 0xf2f5e8 : 0x72c2b0) : aim > 170 + i * 90 ? 0x388a87 : 0x2a3137).fillRect(x, y, 6, 4);
     }
     for (const s of this.sparks) g.fillStyle(s.color).fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
-    const dead = this.deadFor >= 0;
+    const dead = this.deadFor >= 0 && !this.won;
     this.hud.fade = dead ? clamp((this.deadFor - 500) / 600, 0, 1) : clamp(1 - this.born / 350, 0, 1);
     this.hud.draw(this.screen ? 0 : delta, dead);
-    for (const h of this.hints) h.setAlpha(1 - this.hud.heading);
+    for (const h of this.hints) h.label.setText(controls.pad ? h.pad : h.keys).setAlpha(1 - this.hud.heading);
     if (this.photo) { this.hud.hide(); this.player.hide(); }
   }
 

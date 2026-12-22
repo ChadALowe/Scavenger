@@ -23,9 +23,12 @@ function fit() {
   const zoom = (room >= 2 ? Math.floor(room) : room) / dpr;
   game.canvas.style.width = `${VIEW.w * zoom}px`;
   game.canvas.style.height = `${VIEW.h * zoom}px`;
+  // Wide borders: say how to get rid of them.
+  document.getElementById('note')!.hidden = !!document.fullscreenElement || VIEW.w * VIEW.h * zoom * zoom > innerWidth * innerHeight * 0.7;
 }
 game.events.once('ready', fit);
 addEventListener('resize', fit);
+document.addEventListener('fullscreenchange', fit);
 
 // Lets automated playtests drive the game. Stripped from the website build.
 if (import.meta.env.DEV) Object.assign(window, { proto: { game, controls, T } });

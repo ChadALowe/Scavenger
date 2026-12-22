@@ -18,8 +18,9 @@ export class Player extends Mover {
   /** Second Wind: health that can still be won back, ms left to do it, and blade hits so far. */
   pale = 0; paleFor = 0;
   private wins = 0;
-  /** Breach Round: ms Shoot has been held. */
+  /** Breach Round: ms Shoot has been held, and shells already fired by the same press. */
   aim = 0;
+  private spent = 0;
   private primed = 0;      // Slipstream: ms left in which the next swing is the heavy one
   private close = false;   // this dodge has slipped past something
   private grazed = new Set<object>(); // enemies cut by this dodge
@@ -159,7 +160,7 @@ export class Player extends Mover {
   private shoot() {
     this.shotCd = T.shotCooldown;
     if (this.ammo <= 0) { sfx.empty(); this.scene.say(this.cx, this.cy - 48, 'EMPTY'); return; }
-    this.ammo--;
+    this.ammo--; this.spent = 1;
     this.shooting = 0;
     this.body.vx -= this.facing * 70;
     this.scene.fire({
@@ -170,18 +171,18 @@ export class Player extends Mover {
     sfx.shoot();
   }
 
-  /** Breach Round: hold Shoot, then let go. */
+  /** Breach Round: hold Shoot, then let go. Costs 3 shells, with the bullet that pressing Shoot has fired. */
   private charge(dt: number) {
-    const ready = this.charged;
-    if (this.has('breach') && controls.held.shoot && this.ammo >= 3 && this.state !== 'hurt' && this.state !== 'dead') {
+    const ready = this.charged, cost = 3 - this.spent;
+    if (this.has('breach') && controls.held.shoot && this.ammo >= cost && this.state !== 'hurt' && this.state !== 'dead') {
       this.aim += dt;
       if (!ready && this.charged) { sfx.ready(); this.scene.burst(this.cx + this.facing * 20, this.cy - 8, 6, 0xc8f0dc, 90); }
       return;
     }
     if (ready && ['attack', 'dodge', 'plunge'].includes(this.state)) return; // goes off as soon as both hands are free
-    this.aim = 0;
-    if (!ready || this.state !== 'move' || this.ammo < 3) return;
-    this.ammo -= 3;
+    this.aim = this.spent = 0;
+    if (!ready || this.state !== 'move' || this.ammo < cost) return;
+    this.ammo -= cost;
     this.shotCd = T.shotCooldown * 1.5; this.shooting = 0;
     this.body.vx -= this.facing * 240;
     this.scene.fire({
@@ -214,6 +215,7 @@ export class Player extends Mover {
       this.struck.add(e);
       e.pierce(4, Math.sign(e.cx - this.cx) || this.facing, 90);
       this.load(1);
+      this.winBack();
     }
     if (scene.strike(r, this.facing)) hit = true;
     if (!hit && !this.grounded) return;
@@ -290,11 +292,7 @@ export class Player extends Mover {
       this.struck.add(e);
       e.takeHit(s.damage, this.facing, s.knock, true);
       this.load(1);
-      if (this.pale > 0 && ++this.wins >= WIND_HITS) {
-        this.wins = 0; this.pale--; this.hp++;
-        this.scene.burst(this.cx, this.cy - 10, 8, 0xc8564c, 100);
-        sfx.close();
-      }
+      this.winBack();
       this.scene.freeze(s.stop);
       this.scene.shake(s.stop / 28, 110);
       if (!this.grounded) this.body.vy = Math.min(this.body.vy, -90); // brief hang on air hits
@@ -314,6 +312,14 @@ export class Player extends Mover {
       this.scene.burst(p.x, p.y, 8, 0xffffff, 160);
       sfx.clank();
     }
+  }
+
+  /** Second Wind: one more blade hit. */
+  private winBack() {
+    if (this.pale <= 0 || ++this.wins < WIND_HITS) return;
+    this.wins = 0; this.pale--; this.hp++;
+    this.scene.burst(this.cx, this.cy - 10, 8, 0xc8564c, 100);
+    sfx.close();
   }
 
   /** Returns true if the hit landed. */
@@ -374,7 +380,7 @@ export class Player extends Mover {
     const flash = this.state === 'hurt' && this.t < 80;
     setPose(this.sprite, pose, this.cx, y, f);
     setFlash(this.sprite, flash);
-    this.sprite.setVisible(!blink || flash);
+    this.sprite.setVisible(true).setAlpha(blink && !flash ? 0.35 : 1);
     this.ghosts.forEach((g, i) => {
       g.setVisible(this.state === 'dodge');
       setPose(g, pose, this.cx - f * (i + 1) * 15, y, f);

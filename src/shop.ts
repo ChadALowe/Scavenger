@@ -27,7 +27,7 @@ export function workbench(s: GameScene): Screen {
   page.plate('panel', tx - 14, y + 48, w - (tx - x) - 4, h - 86);
   const name = page.text(tx, y + 62, '', INK.bright), body = page.text(tx, y + 82, '').setLeftAlign().setMaxWidth(w - (tx - x) - 34), level = page.text(tx, y + 116, '', INK.good).setLeftAlign().setMaxWidth(w - (tx - x) - 34);
   const price = page.text(tx + 18, y + 188, ''), coin = page.pic('scrap', tx, y + 186).setOrigin(0), state = page.text(x + w - 32, y + 188, '').setOrigin(1, 0);
-  page.text(VIEW.w / 2, y + h - 24, 'Choose with the arrows     Enter or E: build     Esc: leave', INK.dim).setOrigin(0.5, 0);
+  const keys = page.text(VIEW.w / 2, y + h - 24, '', INK.dim).setOrigin(0.5, 0);
 
   let at = Math.max(0, UPGRADES.findIndex(u => { const p = priceOf(u, s.save.upgrades); return p !== null && p <= s.save.scrap; })), flash = 0;
   const draw = () => {
@@ -39,10 +39,11 @@ export function workbench(s: GameScene): Screen {
       c.pips.forEach((p, k) => p.setFrame(k < have ? 'pip-on' : 'pip-off'));
     });
     const u = UPGRADES[at], have = s.save.upgrades[u.id] ?? 0, cost = priceOf(u, s.save.upgrades);
-    name.setText(u.name); body.setText(u.text);
+    name.setText(u.name); body.setText(u.text.replace('{use}', controls.pad ? 'Up' : 'E'));
+    keys.setText(controls.pad ? 'Choose with the stick     A: build     B: leave' : 'Choose with the arrows     Enter or E: build     Esc: leave');
     level.setText(cost === null ? 'Built.' : u.levels.length > 1 ? `Level ${have + 1}: ${u.levels[have].text}` : u.levels[have].text);
     coin.setVisible(cost !== null); price.setText(cost === null ? '' : String(cost)).setTint(cost !== null && cost > s.save.scrap ? INK.bad : INK.gold);
-    state.setText(cost === null ? '' : cost > s.save.scrap ? `${cost - s.save.scrap} short` : 'Enter: build').setTint(cost !== null && cost > s.save.scrap ? INK.dim : INK.bright);
+    state.setText(cost === null ? '' : cost > s.save.scrap ? `${cost - s.save.scrap} short` : controls.pad ? 'A: build' : 'Enter: build').setTint(cost !== null && cost > s.save.scrap ? INK.dim : INK.bright);
   };
   const buy = () => {
     const u = UPGRADES[at], cost = priceOf(u, s.save.upgrades);
@@ -53,8 +54,8 @@ export function workbench(s: GameScene): Screen {
   };
   draw();
   return {
-    update() {
-      flash -= 1000 / 60;
+    update(ms) {
+      flash -= ms;
       const n = UPGRADES.length, before = at;
       const { x: mx, y: my, moved } = controls.mouse, over = cells.findIndex(c => mx >= c.cx - 4 && mx < c.cx + 38 && my >= c.cy - 4 && my < c.cy + 46);
       if (moved && over >= 0) at = over;

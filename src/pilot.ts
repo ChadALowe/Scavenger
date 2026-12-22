@@ -11,7 +11,7 @@ const flat = (from: Spot, e: { to: Spot; move: Move }) => !from.wall && !e.to.wa
 export class Pilot {
   readonly atlas: Atlas;
   private readonly env: Env;
-  private run: { move: Move; script: Script; t: number; free: boolean; until: number } | null = null;
+  private run: { move: Move; script: Script; t: number; free: boolean; until: number; to?: Spot } | null = null;
   /** Steps spent waiting for a lift, for steam, or because no move works. */
   waited = 0;
   private seen = Infinity; // the best way off this lift so far
@@ -81,7 +81,7 @@ export class Pilot {
     return keys;
   }
   // A button that is still down has to be let go for a step before it can be pressed again.
-  private go(move: Move, until = 0) { this.run = { move, script: new Script(move), t: move.jump === 0 && controls.held.jump ? -1 : 0, free: false, until }; this.waited = 0; this.seen = Infinity; }
+  private go(move: Move, until = 0, to?: Spot) { this.run = { move, script: new Script(move), t: move.jump === 0 && controls.held.jump ? -1 : 0, free: false, until, to }; this.waited = 0; this.seen = Infinity; }
 
   /** Wall spots jumped from since the hero last stood on the ground. */
   private hops: Spot[] = [];
@@ -95,9 +95,11 @@ export class Pilot {
       const end = tryMove(this.env, this.still, from, move, this.world.clock, w => offer(move, w.steps, w.steps + left(hold(w))));
       if (end) offer(move, 0, this.landed(end, this.world.clock, cost));
     }
-    const found = best as { move: Move; until: number; value: number } | null, s = hold(from);
+    const found = best as { move: Move; until: number; value: number } | null, s = hold(from), hoped = this.run?.to ?? s;
     if (!found) return false;
     if (s) this.hops.push(s);
+    const lost = found.value - left(hoped); // the wall was not as good as the plan said
+    if (hoped && lost > 30 && lost < Infinity) this.blame(cost, hoped, lost);
     if (this.hops.length > 20) for (const h of this.hops) this.blame(cost, h, 200);
     this.go(found.move, found.until);
     return true;
@@ -120,13 +122,14 @@ export class Pilot {
     this.waited++;
     if (s && cost.get(s) === 0) return;
 
-    let best: { move: Move; until: number; value: number } | null = null;
+    let best: { move: Move; until: number; value: number; to?: Spot } | null = null;
     /** What a move would really lead to from exactly here, right now. */
     const weigh = (move: Move, to?: Spot) => {
       let hung = 0;
       const end = tryMove(this.env, this.still, from, move, clock, to?.wall ? w => { if (!hung && w.wall === to.wall && Math.abs(w.y - to.y) < 40) hung = w.steps; } : undefined);
       const value = hung ? hung + left(to) : end ? this.landed(end, clock, cost) : Infinity;
-      if (value < (best?.value ?? Infinity)) best = { move, until: hung, value };
+      if (lift && end?.lift === lift && value > here - 4) return end; // no shuffling about on a lift
+      if (value < (best?.value ?? Infinity)) best = { move, until: hung, value, to: hung ? to : undefined };
       return end;
     };
     if (s && !lift) {
@@ -152,13 +155,13 @@ export class Pilot {
     }
     // On a lift, or nothing planned works from exactly here: look at every move now and then.
     if (lift ? this.waited % 5 === 0 : !best && this.waited % 20 === 0) for (const move of allMoves(0)) weigh(move);
-    const found = best as { move: Move; until: number; value: number } | null;
+    const found = best as { move: Move; until: number; value: number; to?: Spot } | null;
     // Often it is better to wait: a lift may come or go further, steam may stop.
     // On a lift, watch one whole trip first; then take the best chance seen when it comes round again.
     if (found && lift) this.seen = Math.min(this.seen, found.value);
     if (!found || (lift ? found.value > here + 12 && (this.waited < lift.period / 16 || found.value > this.seen + 10) && this.waited < lift.period / 5 : found.value > here + 40 && this.waited < 240)) return;
     if (s && !lift && found.value > here) this.blame(cost, s, found.value - here);
-    this.go(found.move, found.until);
+    this.go(found.move, found.until, found.to);
   }
   /** The best that can be reached from somewhere along a lift's path, standing `at` px from its left end. */
   private liftCost(l: Lift, cost: Map<Spot, number>, at: number) {

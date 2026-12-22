@@ -1087,7 +1087,7 @@ local function props()
   -- Letters of the sign: 96 x 60, hanging by their top edge. loose ones have come off at one corner.
   local LET = { H = { {0,0,9,42}, {25,0,9,42}, {9,17,16,8} }, O = { {3,0,28,8}, {3,34,28,8}, {0,3,9,36}, {25,3,9,36} }, T = { {0,0,34,8}, {12,8,10,34} }, E = { {0,0,9,42}, {9,0,24,8}, {9,17,18,8}, {9,34,24,8} }, L = { {0,0,9,42}, {9,34,24,8} } }
   LET.E0 = LET.E -- the E with its light out, for flickering
-  for name, q in pairs(LET) do
+  for _, name in ipairs{ "H", "O", "T", "E", "L", "E0" } do local q = LET[name] -- in a fixed order, so the sheet always comes out the same
     local ch = name:sub(1, 1)
     local loose = ch == "T" or ch == "O"
     add("h-" .. name, 96, 62, function(im)

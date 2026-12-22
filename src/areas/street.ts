@@ -1,4 +1,4 @@
-import type { Area } from './area';
+import type { Area, Backdrop } from './area';
 
 /** Above ground: ruined blocks, craters and the first armoured enemy. */
 export const street: Area = {
@@ -8,7 +8,7 @@ export const street: Area = {
     [23, 14, 14, 14], [27, 12, 3, 2], [31, 10, 5, 4],
     [40, 14, 9, 1], [51, 14, 6, 1], [40, 15, 9, 13], [54, 15, 3, 13], [49, 17, 5, 11], [49, 16, 1, 1], // a drain under the road
   ],
-  platforms: [[49, 14, 2]], // its grate
+  platforms: [[49, 14, 2], [23.9, 11.75, 2.6, 'bare'], [50.9, 11.75, 2.6, 'bare']], // its grate, and the roofs of the bus shelters
   water: [[20, 17, 3, 11], [37, 17, 3, 11], [57, 17, 3, 11]],
   spawns: [
     ['brute', 11, 14, 3, 14.8],
@@ -25,7 +25,7 @@ export const street: Area = {
   look: {
     tiles: 'street-tiles', sheets: ['street-props'],
     window: [0, 14], reach: [3, 0], // the open top of the metro shaft
-    hidden: [[15, 13, 2, 1]],
+    hidden: [[15, 13, 2, 1]], standing: [[15, 13, 2, 1], [27, 12, 3, 2], [31, 10, 5, 4]],
     second: [[27, 12, 3, 2], [31, 10, 5, 4]],
     backdrops: [
       { image: 'street-sky', x: 0.05, top: 0, shift: 88 },
@@ -33,6 +33,7 @@ export const street: Area = {
       { image: 'street-blocks', x: 0.45, top: 0, shift: 912 },
       { image: 'street-viaduct', x: 0.7, top: 0, shift: 282 },
       { image: 'metro-wall', x: 0.9, top: 13, tint: 0x747d84, only: [49, 15, 5, 2] },
+      ...[[20, 76], [37, 44], [57, -84]].map(([x, shift]): Backdrop => ({ image: 'metro-wall', x: 1, top: 10, shift, tint: 0x747d84, only: [x, 14, 3, 3] })), // brick behind the pits
       { image: 'street-mist', x: 0.8, top: 11, drift: 8 },
       { image: 'street-mist', x: 1, top: 12.19, drift: 12, alpha: 0.55, front: true },
     ],

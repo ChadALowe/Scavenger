@@ -28,7 +28,7 @@ export const glass: Area = {
     ['hound', 28, 18, 23, 31.8], ['hound', 30, 18, 23, 31.8],
     ['scavenger', 51, 22, 49.2, 52.8], ['magpie', 40, 18, 33, 48],
   ],
-  fights: [{ room: [55, 12, 17, 16], gates: [[53, 16, 1, 6], [72, 23, 1, 3]], waves: [
+  fights: [{ room: [55, 12, 17, 16], gates: [[53, 16, 1, 10], [72, 23, 1, 3]], waves: [
     [['hound', 55.5, 26, 54.2, 71.8], ['hound', 70, 26, 54.2, 71.8], ['hound', 71.1, 26, 54.2, 71.8]],
     [['scavenger', 58.5, 24, 57.2, 59.8], ['scavenger', 67.5, 24, 66.2, 68.8], ['magpie', 63, 26, 55, 71]],
     [['brute', 55.6, 26, 54.2, 71.8], ['brute', 70.4, 26, 54.2, 71.8], ['magpie', 63, 26, 55, 71]],
@@ -38,7 +38,7 @@ export const glass: Area = {
     [9.5, 16, 1], [15, 17, 1], [23.5, 18, 1], [35, 14.6, 1], [39.5, 14.6, 1], [44, 14.6, 1], [35, 19, 1], [39.5, 19, 1], [44, 19, 1], [63, 22, 1],
     [74.5, 24, 1], [74.5, 20, 1], [74.5, 16, 1], [22.5, 24, 25],
   ],
-  omen: { at: [32, 10, 4, 14], floor: 19.5, behind: 2 },
+  omen: { at: [32, 10, 4, 14], floor: 19.5, behind: 3 },
   secrets: [[14, 20, 12, 4]],
   look: {
     tiles: 'glass-tiles', sheets: ['glass-props'], pictures: ['glass-roof', 'glass-fig', 'glass-stair'], reach: [0, -3], plants: 0.4,
@@ -49,8 +49,8 @@ export const glass: Area = {
       { image: 'glass-sky', x: 0.05, y: 0.2, top: 0 },
       { image: 'glass-city', x: 0.2, y: 0.3, top: 0 },
       { image: 'glass-wall', x: 0.55, top: 7, only: [32, 7, 41, 23] },
-      { image: 'glass-bank', x: 0.8, top: 7, only: [32, 7, 21, 23] },
-      { image: 'glass-jungle', x: 0.8, top: 7, only: [53, 7, 20, 19] },
+      { image: 'glass-bank', x: 0.8, top: 7, shift: 314, only: [32, 7, 21, 23] },
+      { image: 'glass-jungle', x: 0.8, top: 7, shift: 615, only: [53, 7, 20, 19] },
       { image: 'glass-rays', x: 0.7, top: 7, only: [32, 7, 41, 19] },
       { image: 'glass-vault', x: 0.6, top: 10, only: [0, 10, 32, 14] },
       { image: 'glass-cellar', x: 1, top: 10, tint: 0xb4b8bc, only: [0, 10, 32, 14] },

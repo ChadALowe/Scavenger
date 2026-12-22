@@ -24,10 +24,10 @@ export const metro: Area = {
   ],
   secrets: [[42, 10, 8, 4]],
   hints: [
-    [5, 20.4, 'Move: A D or arrows\nJump: Space (hold = higher)'],
+    [5, 20.4, 'Move: A D or arrows\nJump: Space (hold = higher)', 'Move: Stick\nJump: A (hold = higher)'],
     [13, 20.4, 'Jump the water'],
-    [23, 19.4, 'Attack: J or X (press 3 times)\nDodge: L or Shift'],
-    [34, 19.6, 'Shoot: K or C\nBlade hits reload the gun\nSwing at bullets to return them'],
+    [23, 19.4, 'Attack: J or X (press 3 times)\nDodge: L or Shift', 'Attack: X (press 3 times)\nDodge: B'],
+    [34, 19.6, 'Shoot: K or C\nBlade hits reload the gun\nSwing at bullets to return them', 'Shoot: Y\nBlade hits reload the gun\nSwing at bullets to return them'],
     [44, 18.8, 'Camps save the game.\nBuild upgrades from your scrap here'],
     [50.6, 21.5, 'Jump off\nthe walls'],
   ],
@@ -37,9 +37,11 @@ export const metro: Area = {
       { image: 'metro-far', x: 0.35, top: 17, tint: 0xaab2b8 },
       { image: 'metro-wall', x: 0.6, top: 17, tint: 0xaab2b8 },
       { image: 'metro-columns', x: 0.8, top: 17, tint: 0xaab2b8 },
+      { image: 'metro-wall', x: 1, top: 10, shift: 76, tint: 0x747d84, only: [52, 14, 3, 3] }, // back of the shaft
+      { image: 'metro-far', x: 0.7, top: 8.4, tint: 0x6d757b, only: [42, 10, 8, 4] },           // a tunnel behind the arch
       { image: 'metro-wall', x: 0.9, top: 8.4, tint: 0x8c959c, only: [42, 10, 8, 4] },
     ],
-    plants: 0.62,
+    plants: 0.62, standing: [[21, 22, 3, 2], [37, 22, 5, 2]],
     props: [
       ...[8, 25.5, 35, 46].map((x): Prop => ['lamp', x, 17, { hang: true, depth: 1.5 }]),
       ['bench', 10.6, 24], ['bench', 43.6, 24],

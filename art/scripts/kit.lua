@@ -124,10 +124,21 @@ local function kit()
       end
     end end
   end, false) end
-  for f = 0, 1 do s.add("steam-warn" .. f, 40, 96, function(im) -- a hiss and a glowing vent
-    L.seed(5 + f)
-    for i = 1, 26 do local up = L.rnd() * 24; local x, y = 19.5 + (L.rnd() - 0.5) * (4 + up * 0.5), 95 - up; L.rect(im, math.floor(x), math.floor(y), up < 10 and 2 or 1, up < 10 and 2 or 1, a(up < 9 and SE[6] or SE[4], up < 9 and 220 or 140)) end
-    L.rect(im, 15, 93, 10, 2, AL[f == 0 and 3 or 2]); L.rect(im, 17, 92, 6, 1, f == 0 and GL[2] or AL[3])
+  for f = 0, 1 do s.add("steam-warn" .. f, 40, 96, function(im) -- a thick puff over the vent, lit bright orange from below
+    for y = 56, 95 do for x = 0, 39 do
+      local up, off = 95 - y, math.abs(x - 19.5)
+      local glow = 1 - math.sqrt((off / 19) ^ 2 + (up / (24 + f * 4)) ^ 2)
+      if glow > 0.06 then L.px(im, x, y, a(AL[3], glow > 0.5 and 165 or glow > 0.28 and 105 or 52)) end
+      local half = 6 + up * 0.24 + 3 * L.noise(up * 0.6 - f * 11, 3, 7, 31)
+      local d = math.abs(x - 19.5 + math.sin((up + f * 9) / 6) * up * 0.05) / half
+      local n = L.noise(x * 1.2, y + f * 13, 8, 33) * 0.6 + L.noise(x, y + f * 13, 4, 34) * 0.4
+      local v = (1 - d) * 1.2 + (n - 0.5) - math.max(0, up - 20) / 18
+      if d < 1.1 and v > 0.22 then
+        local heat = 4 + n * 7 + f * 2 - up -- how far this pixel is below the edge of the lit part
+        L.px(im, x, y, heat > 0 and (v > 0.62 and GL[2] or AL[3]) or heat > -3 and v < 0.75 and GL[2] or a(v > 0.7 and SE[6] or v > 0.42 and SE[5] or SE[4], v > 0.42 and 240 or 190))
+      end
+    end end
+    L.rect(im, 13, 93, 14, 2, AL[3]); L.rect(im, 15, 92, 10, 1, GL[2])
   end, false) end
   -- Electric arc --------------------------------------------------------------------------------------------------------
   local function bolt(im, x0, spread, y0, y1, c, w) local x = x0

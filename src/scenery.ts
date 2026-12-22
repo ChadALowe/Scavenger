@@ -111,7 +111,7 @@ export class Scenery {
 
   /** The tiles of one square. World position in tiles. */
   private tile(a: Placed, x: number, y: number, again = false) {
-    const { second = [], hidden = [], plants = 0.5 } = a.look, [top, bottom] = a.rows, i = x - a.x;
+    const { second = [], hidden = [], standing = [], plain, plants = 0.5 } = a.look, [top, bottom] = a.rows, i = x - a.x;
     const t = this.terrain.get(a)!, full = (x: number, y: number) => y >= WORLD.bottom || this.grid.at(x, y);
     const put = (l: Phaser.Tilemaps.TilemapLayer, row: number, col: number, dy = 0) => { if (y + dy >= top && y + dy < bottom) l.putTileAt(row * COLS + col, i, y + dy - top); };
     if (again) { // leave plants that belong to neighbours alone
@@ -119,12 +119,15 @@ export class Scenery {
       if (!full(x, y)) { if (!(a.platforms ?? []).some(p => y === p[1] && i >= p[0] && i < p[0] + p[2])) t.ground.removeTileAt(i, y - top); if (!full(x, y + 1)) { t.back.removeTileAt(i, y - top); t.front.removeTileAt(i, y - top); } }
     }
     if (!full(x, y) || hidden.some(b => inside(b, i, y))) return;
-    const c = x % COLS, r = hash(x, y), up = full(x, y - 1), down = full(x, y + 1), alt = second.some(b => inside(b, i, y));
+    // To the ground, whatever stands on it is air.
+    const stands = (y: number) => standing.some(b => inside(b, i, y)), above = (y1: number) => full(x, y1) && (stands(y) || !stands(y1));
+    const c = x % COLS, r = hash(x, y), up = above(y - 1), down = full(x, y + 1), alt = second.some(b => inside(b, i, y));
     // Fade to near black away from open air, so the eye stays on the play space.
     let deep = 3;
-    for (let d = 1; d < 3 && deep === 3; d++) if (!full(x - d, y) || !full(x + d, y) || !full(x, y - d) || !full(x, y + d)) deep = d;
+    for (let d = 1; d < 3 && deep === 3; d++) if (!full(x - d, y) || !full(x + d, y) || !above(y - d) || !full(x, y + d)) deep = d;
     const row = alt ? (up ? ROW.fill2 : ROW.top2) : up ? (down ? ROW.fill : ROW.under) : ROW.top;
-    t.ground.putTileAt(row * COLS + c, i, y - top)!.tint = [0, 0xffffff, 0x959ca2, 0x555b61][deep];
+    const col = plain && row === ROW.fill && deep > 1 ? plain[Math.floor(hash(y, x) * plain.length)] : c;
+    t.ground.putTileAt(row * COLS + col, i, y - top)!.tint = [0, 0xffffff, 0x959ca2, 0x555b61][deep];
     if (up && down && deep < 3 && r < 0.2 && !alt) put(t.decals, ROW.decals, Math.floor(r / 0.2 * COLS));
     if (!full(x - 1, y)) put(t.left, ROW.edges, 0);
     if (!full(x + 1, y)) put(t.right, ROW.edges, 1);

@@ -1,11 +1,14 @@
 // Placeholder sounds, synthesised so there are no audio files yet.
 let ctx: AudioContext | undefined;
 let muted = false;
-const wake = () => { ctx ??= new AudioContext(); void ctx.resume(); };
+/** Browsers stay silent until the player has pressed something. */
+export const wake = () => { ctx ??= new AudioContext(); void ctx.resume(); };
 addEventListener('keydown', wake);
 addEventListener('mousedown', wake);
 export const toggleMute = () => (muted = !muted);
 export const isMuted = () => muted;
+/** A press on a gamepad is not enough for some browsers. */
+export const isBlocked = () => ctx?.state === 'suspended';
 
 function tone(type: OscillatorType, from: number, to: number, ms: number, vol: number) {
   if (!ctx || muted || ctx.state !== 'running') return;
@@ -44,5 +47,4 @@ export const sfx = {
   pick: () => tone('square', 520, 560, 30, 0.03),
   buy: () => { tone('triangle', 300, 900, 260, 0.1); tone('square', 600, 1200, 180, 0.03); },
   no: () => tone('square', 170, 120, 120, 0.05),
-  steam: () => tone('sawtooth', 2400, 1500, 90, 0.012),
 };

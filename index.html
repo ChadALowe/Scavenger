@@ -8,6 +8,8 @@
   html,body{margin:0;height:100%;background:#0c0d0f;overflow:hidden}
   #game{height:100%;display:grid;place-items:center}
   canvas{image-rendering:pixelated;display:block}
+  #game p{color:#c3cdc9;font:16px/1.6 system-ui;text-align:center}
+  #note{position:fixed;left:14px;bottom:10px;margin:0;color:#6b7778;font:13px system-ui}
   #tuning{position:fixed;top:8px;right:8px;width:270px;max-height:calc(100% - 40px);overflow:auto;
     background:#17191ddd;color:#d8d8d2;font:12px system-ui;padding:12px;border:1px solid #3a3e45}
   #tuning[hidden]{display:none}
@@ -16,6 +18,6 @@
   #tuning button{margin:8px 6px 0 0}
 </style>
 </head>
-<body><div id="game"></div><aside id="tuning" hidden></aside>
+<body><div id="game"></div><p id="note" hidden>F: full screen</p><aside id="tuning" hidden></aside>
 <script type="module" src="/src/main.ts"></script></body>
 </html>

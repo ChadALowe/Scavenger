@@ -2,6 +2,7 @@
 // What the other upgrades do is in player.ts: search for has('<id>').
 import { T } from './tuning';
 
+/** `{use}` in a text stands for the button, which depends on what the player holds. */
 export interface Upgrade { id: string; name: string; text: string; levels: { price: number; text: string }[] }
 export const UPGRADES: Upgrade[] = [
   { id: 'sender', name: 'Return to sender', text: 'A sprung crossguard. Shots you knock back chase whoever fired them.', levels: [
@@ -25,7 +26,7 @@ export const UPGRADES: Upgrade[] = [
     { price: 40, text: 'Lost health stays pale for a moment. Land 4 blade hits in time to win one back.' }] },
   { id: 'coat', name: 'Plated coat', text: 'Road signs, sewn into the lining.', levels: [
     { price: 30, text: '1 more health.' }, { price: 45, text: '1 more health.' }, { price: 65, text: '1 more health.' }] },
-  { id: 'kit', name: 'Field kit', text: 'Use, away from a camp: patch yourself up. Camps refill it.', levels: [
+  { id: 'kit', name: 'Field kit', text: 'Press {use} away from a camp to patch yourself up. Camps refill it.', levels: [
     { price: 30, text: 'Restores 2 health, once.' }, { price: 45, text: 'Enough for twice.' }] },
 ];
 

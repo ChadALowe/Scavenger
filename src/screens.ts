@@ -3,10 +3,10 @@ import type { GameScene } from './scene';
 import { controls } from './controls';
 import { List, Page } from './menu';
 import { INK } from './text';
-import { isMuted, toggleMute } from './sfx';
+import { isBlocked, isMuted, toggleMute } from './sfx';
 import { VIEW } from './view';
 
-export interface Screen { update(): void; destroy(): void }
+export interface Screen { update(ms: number): void; destroy(): void }
 
 export const clockText = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export function fullScreen() {
@@ -27,8 +27,8 @@ export function pauseScreen(s: GameScene): Screen {
   page.text(VIEW.w / 2, y + 16, 'Paused', INK.bright, 'title').setOrigin(0.5, 0);
   const list = new List(page, [
     { text: 'Resume', act: () => s.close() },
-    { text: 'Back to the last camp', act: () => { s.close(); s.begin(); } },
-    { text: 'Sound', value: () => (isMuted() ? 'off' : 'on'), act: () => { toggleMute(); } },
+    { text: 'Back to the last camp', act: () => { s.close(); s.retry(); } },
+    { text: 'Sound', value: () => (isMuted() ? 'off' : isBlocked() ? 'press a key' : 'on'), act: () => { toggleMute(); } },
     { text: 'Full screen', value: () => (document.fullscreenElement ? 'on' : 'off'), act: fullScreen },
     { text: 'New game', sure: 'Erase progress? Press again', act: () => { s.close(); s.restart(); } },
   ], x + 22, y + 52, 168);
@@ -49,9 +49,20 @@ export function resultsScreen(s: GameScene): Screen {
   page.text(VIEW.w / 2, y + 42, 'The machine is scrap. The road is open.').setOrigin(0.5, 0);
   const rows = [['Time', clockText(s.save.ms)], ['Deaths', String(s.save.deaths)], ['Scrap finds', `${found.got} of ${found.all}`], ['Secrets', `${found.secrets} of ${found.allSecrets}`]];
   rows.forEach(([a, b], i) => { page.text(x + 70, y + 72 + i * 20, a, INK.dim); page.text(x + w - 70, y + 72 + i * 20, b, INK.gold).setOrigin(1, 0); });
-  const list = new List(page, [
-    { text: 'Keep exploring', act: () => { s.close(); s.begin(); } },
-    { text: 'New game', sure: 'Erase progress? Press again', act: () => { s.close(); s.restart(); } },
-  ], x + 64, y + h - 72, 190, 20);
-  return { update: () => list.update(), destroy: () => page.destroy() };
+  // The choices only come once the player has stopped pressing buttons, or the last swings of the fight would choose for them.
+  let list: List | null = null, wait = 900;
+  return {
+    update(ms) {
+      if (!list) {
+        if (controls.menu.some(k => k === 'ok' || k === 'click')) wait = Math.max(wait, 500);
+        if ((wait -= ms) > 0) { controls.menu.length = 0; return; }
+      }
+      list ??= new List(page, [
+        { text: 'Keep exploring', act: () => { s.close(); s.retry(); } },
+        { text: 'New game', sure: 'Erase progress? Press again', act: () => { s.close(); s.restart(); } },
+      ], x + 64, y + h - 72, 190, 20);
+      list.update();
+    },
+    destroy() { page.destroy(); },
+  };
 }

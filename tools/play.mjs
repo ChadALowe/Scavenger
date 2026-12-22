@@ -65,8 +65,8 @@ async function run(N) {
   });
   await Promise.all([tab('Page.enable'), tab('Runtime.enable'), tab('Network.enable'), tab('Runtime.addBinding', { name: '__shot' })]);
   await tab('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-  // The page must not reload when a source file changes half way through a test.
-  await tab('Page.addScriptToEvaluateOnNewDocument', { source: 'window.WebSocket = class { addEventListener() {} send() {} close() {} }; window.__shots = [];' });
+  // The page must not reload when a source file changes half way through a test, nor pause because its window is not in front.
+  await tab('Page.addScriptToEvaluateOnNewDocument', { source: 'window.WebSocket = class { addEventListener() {} send() {} close() {} }; window.__shots = []; addEventListener("blur", e => e.stopImmediatePropagation(), true);' });
   await tab('Page.navigate', { url });
   const evaluate = async expression => {
     const { result, exceptionDetails: e } = await tab('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, replMode: true });

@@ -5,7 +5,7 @@ import { WORLD, gather, shift } from './level';
 import type { Env } from './planner';
 
 /** Steam and sparks show a warning for this long before they hurt. */
-export const WARN = 550;
+export const WARN = 800;
 export interface Jet extends Rect { on: number; off: number; phase: number; kind: 'steam' | 'arc'; from: 'left' | 'right' | 'up' | 'down' }
 /** Things on the floor: x is the middle, y the bottom, in px. */
 export interface Crate { id: string; x: number; y: number; scrap: number; broken: boolean }
