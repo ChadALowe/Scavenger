@@ -10,18 +10,24 @@ interface Spot { x: number; y: number; r: number }
 interface Cut { x: number; y: number; w: number; h: number }
 type Dir = 'left' | 'right' | 'down';
 
-/** Width of each button in px of the drawing. Holds the round part, and in the first area its name. */
-const KEYS = {
-  jump: { size: 64, disc: 'big', name: 'Jump' }, attack: { size: 64, disc: 'big', name: 'Attack' },
-  dodge: { size: 52, disc: 'mid', name: 'Dodge' }, shoot: { size: 52, disc: 'mid', name: 'Shoot' },
-  use: { size: 52, disc: 'mid', name: '' }, pause: { size: 32, disc: 'small', name: '' },
+type Key = 'jump' | 'attack' | 'dodge' | 'shoot' | 'use' | 'pause';
+/** Width in px of the drawing, the round part, the name it shows in the first area, and the sides with nothing between it and the edge of the screen. */
+const KEYS: Record<Key, { size: number; disc: string; name?: string; open?: ('right' | 'low' | 'top')[] }> = {
+  jump: { size: 64, disc: 'big', name: 'Jump', open: ['right', 'low'] }, attack: { size: 64, disc: 'big', name: 'Attack', open: ['low'] },
+  dodge: { size: 52, disc: 'mid', name: 'Dodge', open: ['right'] }, shoot: { size: 52, disc: 'mid', name: 'Shoot' },
+  use: { size: 52, disc: 'mid' }, pause: { size: 32, disc: 'small', open: ['right', 'top'] },
 };
-type Key = keyof typeof KEYS;
 type Part = Key | 'pad' | 'knob' | 'turn';
 const ALL = Object.keys(KEYS) as Key[];
 /** Those a thumb can slide onto from another one. */
 const SLIDE: Key[] = ['jump', 'attack', 'dodge', 'shoot'];
 const PAD = 92, KNOB = 40, REACH = 28; // px of the drawing. REACH is how far the knob moves
+/**
+ * Phones keep the outermost strips of the screen for swipes of their own (on Android 30 px, up to 50 if the player likes),
+ * and some hold on to a touch that starts there until they know it is not one: a tap arrives late, or never.
+ * So nothing to press lies within this many CSS px of the edges.
+ */
+export const EDGE = { side: 44, low: 20 };
 
 /** What cameras, round corners and the bar at the bottom of the screen take up. */
 export function safeArea(): Safe {
@@ -32,7 +38,7 @@ export function safeArea(): Safe {
 /** Where everything goes on a screen of w by h CSS px. `unit` is the size of one px of the drawings: always whole pixels of the screen, so they stay sharp. */
 export function arrange(w: number, h: number, safe: Safe, ratio: number) {
   const unit = Math.max(1, Math.round(clamp(Math.min(h, w / 2) / 390, 0.9, 1.2) * ratio)) / ratio;
-  const left = Math.max(safe.left, 10), right = w - Math.max(safe.right, 10), low = h - Math.max(safe.bottom / 2, 10);
+  const left = Math.max(safe.left, EDGE.side), right = w - Math.max(safe.right, EDGE.side), low = h - Math.max(safe.bottom, EDGE.low);
   const spot = (x: number, y: number, key: Key): Spot => ({ x: right - x * unit, y: low - y * unit, r: KEYS[key].size / 2 * unit });
   const keys: Record<Key, Spot> = {
     jump: spot(38, 36, 'jump'), attack: spot(110, 34, 'attack'), dodge: spot(34, 110, 'dodge'), shoot: spot(100, 104, 'shoot'), use: spot(66, 166, 'use'),
@@ -47,7 +53,8 @@ export class Touch {
   private readonly looks = new Map<Part, string>(); // what is drawn on each right now
   private readonly sheet: HTMLImageElement;
   private readonly cuts: Map<string, Cut>;
-  private place = arrange(innerWidth, innerHeight, safeArea(), devicePixelRatio || 1);
+  private screen = ''; // the one everything is in place for
+  private place!: ReturnType<typeof arrange>;
   /** What each finger on the screen is doing. */
   private readonly fingers = new Map<number, Key | 'stick' | 'menu' | 'nothing'>();
   private count = 0;             // fingers put down so far
@@ -85,9 +92,12 @@ export class Touch {
     this.settle();
   }
 
-  /** Put everything in its place. Called again whenever the screen changes. */
+  /** Put everything in its place. Called again whenever the screen may have changed. If it has not, thumbs that are down stay in charge. */
   settle() {
-    this.place = arrange(innerWidth, innerHeight, safeArea(), devicePixelRatio || 1);
+    const safe = safeArea(), ratio = devicePixelRatio || 1, screen = [innerWidth, innerHeight, ratio, ...Object.values(safe)].join();
+    if (screen === this.screen) return;
+    this.screen = screen;
+    this.place = arrange(innerWidth, innerHeight, safe, ratio);
     const { unit, keys } = this.place;
     for (const [part, el] of this.parts) if (part !== 'turn') el.style.width = el.style.height = `${el.width * unit}px`;
     for (const k of ALL) this.put(k, keys[k].x, keys[k].y);
@@ -112,13 +122,13 @@ export class Touch {
   private move(e: PointerEvent) {
     const hold = this.fingers.get(e.pointerId), { clientX: x, clientY: y } = e;
     if (!hold) return;
-    if (hold === 'menu') { controls.point(x, y, this.s.game.canvas); return; }
+    if (hold === 'menu' && this.s.screen) { controls.point(x, y, this.s.game.canvas); return; }
     if (hold === 'stick') this.tilt(x, y);
     else if (hold !== 'pause' && hold !== 'use') {
       // A thumb may slide from one button to the next, but has to leave the first clearly, so that a long press does not slip.
-      const next = this.near(x, y, 1, SLIDE);
+      const next = this.near(x, y, 0.85, SLIDE);
       if (next && next !== hold) this.press(e.pointerId, next);
-      else if (hold !== 'nothing' && !this.near(x, y, 1.8, [hold])) this.fingers.set(e.pointerId, 'nothing');
+      else if (hold !== 'nothing' && hold !== 'menu' && !this.near(x, y, 1.8, [hold])) this.fingers.set(e.pointerId, 'nothing');
     }
     this.tell();
   }
@@ -131,11 +141,15 @@ export class Touch {
   }
   release() { this.fingers.clear(); this.tell(); }
 
-  /** The button under a finger. Fingers are thick, so up to `wide` times its size counts. */
+  /** The button under a finger. Fingers are thick, so up to `wide` times its size counts, and all of the way out to the edge of the screen. */
   private near(x: number, y: number, wide: number, keys: Key[]) {
     let best: Key | null = null;
     for (const k of keys) {
-      const p = this.place.keys[k], d = Math.hypot(x - p.x, y - p.y) / p.r;
+      const p = this.place.keys[k], { open = [] } = KEYS[k];
+      let dx = x - p.x, dy = y - p.y;
+      if (dx > 0 && open.includes('right')) dx = 0;
+      if (dy > 0 && open.includes('low') || dy < 0 && open.includes('top')) dy = 0;
+      const d = Math.hypot(dx, dy) / p.r;
       if (d < wide) { wide = d; best = k; }
     }
     return best;

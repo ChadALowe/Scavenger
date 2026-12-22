@@ -22,6 +22,8 @@ const MENU: Record<string, MenuKey> = {
 /** These go on moving the cursor while a key is held. Anything else counts once, so nothing is bought or erased by accident. */
 const REPEATS: readonly MenuKey[] = ['up', 'down', 'left', 'right'];
 const PAD_MENU: Record<number, MenuKey> = { 0: 'ok', 1: 'back', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+/** Letting go of Jump cuts it short. Taps on glass are quick, and some arrive only when they are over, so there it lasts at least this many ms. */
+const HOP = 140;
 const flags = () => Object.fromEntries(ACTIONS.map(a => [a, false])) as Record<Action, boolean>;
 
 /** What the player used last. It decides which buttons the texts name, and whether the on-screen ones show. */
@@ -44,6 +46,7 @@ class Controls {
   by: Means = POCKET ? 'touch' : 'keys';
   private padMenu = new Set<MenuKey>(); // held on any gamepad
   private padBusy = false;
+  private hop = 0; // ms left of a jump that goes on although the thumb may be gone
   private age = Object.fromEntries(ACTIONS.map(a => [a, Infinity])) as Record<Action, number>;
 
   constructor() {
@@ -104,20 +107,25 @@ class Controls {
       if (Math.max(Math.abs(x), Math.abs(y)) > 0.6) { busy = true; menu.add(Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'left' : 'right') : y < 0 ? 'up' : 'down'); }
     }
     for (const k of menu) if (!this.padMenu.has(k)) this.menu.push(k);
-    if (busy && !this.padBusy) { this.by = 'pad'; wake(); }
+    if (busy && !this.padBusy && !this.touched.size) { this.by = 'pad'; wake(); } // some phones report gamepads that are not there
     this.padMenu = menu; this.padBusy = busy;
     for (const a of ACTIONS) if ((now[a] && !this.held[a]) || this.tapped.has(a)) this.age[a] = 0;
     this.tapped.clear();
     this.held = now;
   }
-  tick(dt: number) { for (const a of ACTIONS) this.age[a] += dt; }
-  /** True once if the action was pressed within the window. */
+  tick(dt: number) {
+    for (const a of ACTIONS) this.age[a] += dt;
+    if ((this.hop -= dt) > 0) this.held.jump = true;
+  }
+  /** True once if the action was pressed within the window. Thumbs get more time, above all while they stay on the button: glass gives no feel for the right moment. */
   take(a: Action, window: number) {
+    if (this.by === 'touch') window = Math.max(window, this.touched.has(a) ? 400 : 180);
     if (this.age[a] > window) return false;
     this.age[a] = Infinity;
+    if (a === 'jump' && this.by === 'touch') { this.hop = HOP; this.held.jump = true; }
     return true;
   }
-  clear() { for (const a of ACTIONS) this.age[a] = Infinity; this.menu = []; }
+  clear() { for (const a of ACTIONS) this.age[a] = Infinity; this.menu = []; this.hop = 0; }
   get axis() { return Number(this.held.right) - Number(this.held.left); }
 }
 export const controls = new Controls();

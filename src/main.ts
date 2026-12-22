@@ -3,7 +3,7 @@ import { GameScene } from './scene';
 import { POCKET, VIEW, WIDEST } from './view';
 import { controls } from './controls';
 import { clamp } from './geom';
-import { safeArea } from './touch';
+import { EDGE, safeArea } from './touch';
 import { T } from './tuning';
 
 /** On a phone the picture is as wide as the screen. A tablet is too square for that and gets bars above and below. */
@@ -30,7 +30,7 @@ function fit() {
   const zoom = (POCKET ? (Math.abs(room / whole - 1) < 0.015 ? whole : room) : room >= 2 ? Math.floor(room) : room) / dpr;
   if (POCKET) {
     const safe = safeArea(), bar = Math.max(0, innerWidth - VIEW.w * zoom) / 2, side = (inset: number) => Math.round(Math.max(10, inset - bar) / zoom);
-    VIEW.left = side(safe.left); VIEW.right = side(safe.right);
+    VIEW.left = side(safe.left); VIEW.right = side(Math.max(safe.right, EDGE.side)); // the pause button
   }
   if (canvas.width !== VIEW.w) game.scale.resize(VIEW.w, VIEW.h);
   canvas.style.width = `${VIEW.w * zoom}px`;
