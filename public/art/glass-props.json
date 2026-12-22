@@ -1,0 +1,44 @@
+{ "frames": [
+   {
+    "filename": "glass-props.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 768, "h": 480 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 768, "h": 480 },
+    "sourceSize": { "w": 768, "h": 480 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "glass-props.png",
+  "format": "RGBA8888",
+  "size": { "w": 768, "h": 480 },
+  "scale": "1",
+  "slices": [
+   { "name": "gh-balustrade", "keys": [{ "frame": 0, "bounds": {"x": 203, "y": 290, "w": 122, "h": 38 } }] },
+   { "name": "gh-barrow", "keys": [{ "frame": 0, "bounds": {"x": 326, "y": 290, "w": 62, "h": 36 } }] },
+   { "name": "gh-bigleaf", "keys": [{ "frame": 0, "bounds": {"x": 506, "y": 290, "w": 120, "h": 92 } }] },
+   { "name": "gh-bigpot", "keys": [{ "frame": 0, "bounds": {"x": 297, "y": 383, "w": 34, "h": 36 } }] },
+   { "name": "gh-can", "keys": [{ "frame": 0, "bounds": {"x": 389, "y": 290, "w": 30, "h": 25 } }] },
+   { "name": "gh-canopy", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 383, "w": 260, "h": 92 } }] },
+   { "name": "gh-chain", "keys": [{ "frame": 0, "bounds": {"x": 99, "y": 1, "w": 64, "h": 32 } }] },
+   { "name": "gh-column", "keys": [{ "frame": 0, "bounds": {"x": 584, "y": 1, "w": 20, "h": 98 } }] },
+   { "name": "gh-fountain", "keys": [{ "frame": 0, "bounds": {"x": 605, "y": 1, "w": 116, "h": 236 } }] },
+   { "name": "gh-gallery", "keys": [{ "frame": 0, "bounds": {"x": 391, "y": 1, "w": 192, "h": 40 } }] },
+   { "name": "gh-hatch", "keys": [{ "frame": 0, "bounds": {"x": 164, "y": 1, "w": 64, "h": 14 } }] },
+   { "name": "gh-lamp", "keys": [{ "frame": 0, "bounds": {"x": 479, "y": 290, "w": 26, "h": 44 } }] },
+   { "name": "gh-lily0", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 290, "w": 46, "h": 14 } }] },
+   { "name": "gh-lily1", "keys": [{ "frame": 0, "bounds": {"x": 48, "y": 290, "w": 30, "h": 14 } }] },
+   { "name": "gh-lily2", "keys": [{ "frame": 0, "bounds": {"x": 79, "y": 290, "w": 62, "h": 14 } }] },
+   { "name": "gh-partition", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 1, "w": 32, "h": 288 } }] },
+   { "name": "gh-planter", "keys": [{ "frame": 0, "bounds": {"x": 34, "y": 1, "w": 64, "h": 62 } }] },
+   { "name": "gh-pots", "keys": [{ "frame": 0, "bounds": {"x": 420, "y": 290, "w": 58, "h": 34 } }] },
+   { "name": "gh-reeds", "keys": [{ "frame": 0, "bounds": {"x": 142, "y": 290, "w": 60, "h": 74 } }] },
+   { "name": "gh-seedbox", "keys": [{ "frame": 0, "bounds": {"x": 262, "y": 383, "w": 34, "h": 38 } }] },
+   { "name": "gh-shelf", "keys": [{ "frame": 0, "bounds": {"x": 229, "y": 1, "w": 64, "h": 34 } }] },
+   { "name": "gh-stand", "keys": [{ "frame": 0, "bounds": {"x": 294, "y": 1, "w": 96, "h": 66 } }] }
+  ]
+ }
+}

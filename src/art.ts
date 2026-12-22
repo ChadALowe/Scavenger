@@ -1,0 +1,51 @@
+import Phaser from 'phaser';
+import { addProp } from './scenery';
+
+/** Where each character's feet (or a shot's centre) sit inside its animation canvas, as a fraction. */
+const ORIGIN = {
+  hero: [80 / 176, 100 / 112], hound: [50 / 104, 52 / 60], scavenger: [52 / 128, 78 / 88],
+  brute: [100 / 224, 124 / 136], boss: [118 / 240, 160 / 176], magpie: [40 / 80, 42 / 64], shots: [0.5, 0.5], fx: [0.5, 0.5],
+} as const;
+export type Sheet = keyof typeof ORIGIN;
+const url = (f: string) => `${import.meta.env.BASE_URL}art/${f}`;
+
+export function loadArt(s: Phaser.Scene) {
+  for (const k of Object.keys(ORIGIN)) s.load.aseprite(k, url(`${k}.png`), url(`${k}.json`));
+}
+
+const tags: Partial<Record<Sheet, Record<string, { from: number; to: number }>>> = {};
+/** A pose is an animation tag plus progress through it, 0..1. */
+export type Pose = [tag: string, at: number];
+function frameName(s: Phaser.Scene, key: Sheet, [tag, at]: Pose) {
+  const all = tags[key] ??= Object.fromEntries(s.cache.json.get(key).meta.frameTags.map((t: { name: string; from: number; to: number }) => [t.name, t]));
+  const { from, to } = all[tag];
+  return String(from + Phaser.Math.Clamp(Math.floor(at * (to - from + 1)), 0, to - from));
+}
+export function addSprite(s: Phaser.Scene, key: Sheet, pose: Pose, depth: number) {
+  return s.add.image(0, 0, key, frameName(s, key, pose)).setDepth(depth);
+}
+/** Show a pose with the character's feet at (x, y). Art faces right; facing < 0 mirrors it. */
+export function setPose(img: Phaser.GameObjects.Image, pose: Pose, x: number, y: number, facing: number) {
+  const key = img.texture.key as Sheet, [ox, oy] = ORIGIN[key];
+  img.setFrame(frameName(img.scene, key, pose)).setPosition(Math.round(x), Math.round(y)).setFlipX(facing < 0).setOrigin(facing < 0 ? 1 - ox : ox, oy);
+}
+/** Solid colour over the whole sprite for a hit flash, or back to normal (optionally tinted). */
+export function setFlash(img: Phaser.GameObjects.Image, on: boolean, tint = 0xffffff) {
+  img.setTint(on ? 0xffffff : tint).setTintMode(on ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY);
+}
+
+/** A camp's fire barrel: cold until reached, then burning. */
+export class Campfire {
+  private flame: Phaser.GameObjects.Image;
+  private glow: Phaser.GameObjects.Image;
+  constructor(s: Phaser.Scene, x: number, y: number) {
+    addProp(s, 'workbench', x + 52, y).setOrigin(0.5, 1).setDepth(0.6);
+    this.glow = s.add.image(x, y - 24, 'metro-props', 'warm').setOrigin(0.5, 0).setFlipY(true).setOrigin(0.5, 1).setDepth(1.4).setBlendMode(Phaser.BlendModes.ADD);
+    this.flame = s.add.image(x, y - 14, 'metro-props', 'flame0').setOrigin(0.5, 1).setDepth(1.55);
+    s.add.image(x, y, 'metro-props', 'barrel').setOrigin(0.5, 1).setDepth(1.6);
+  }
+  draw(lit: boolean, clock: number) {
+    this.glow.setVisible(lit);
+    this.flame.setVisible(lit).setFrame(`flame${Math.floor(clock / 110) % 3}`);
+  }
+}

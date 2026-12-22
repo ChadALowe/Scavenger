@@ -1,0 +1,25 @@
+{ "frames": [
+   {
+    "filename": "line-wreck.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 640, "h": 330 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 640, "h": 330 },
+    "sourceSize": { "w": 640, "h": 330 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "line-wreck.png",
+  "format": "RGBA8888",
+  "size": { "w": 640, "h": 330 },
+  "scale": "1",
+  "slices": [
+   { "name": "l-wreck256", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 256, "h": 108 } }] },
+   { "name": "l-wreck448", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 110, "w": 448, "h": 108 } }] },
+   { "name": "l-wreck608", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 220, "w": 608, "h": 108 } }] }
+  ]
+ }
+}

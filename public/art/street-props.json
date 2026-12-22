@@ -1,0 +1,29 @@
+{ "frames": [
+   {
+    "filename": "street-props.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 320, "h": 192 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 320, "h": 192 },
+    "sourceSize": { "w": 320, "h": 192 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "street-props.png",
+  "format": "RGBA8888",
+  "size": { "w": 320, "h": 192 },
+  "scale": "1",
+  "slices": [
+   { "name": "car", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 72, "h": 37 } }] },
+   { "name": "shelter", "keys": [{ "frame": 0, "bounds": {"x": 168, "y": 0, "w": 104, "h": 81 } }] },
+   { "name": "shutter", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 64, "w": 32, "h": 64 } }] },
+   { "name": "sign", "keys": [{ "frame": 0, "bounds": {"x": 272, "y": 0, "w": 40, "h": 73 } }] },
+   { "name": "streetlamp", "keys": [{ "frame": 0, "bounds": {"x": 72, "y": 0, "w": 56, "h": 161 } }] },
+   { "name": "traffic", "keys": [{ "frame": 0, "bounds": {"x": 128, "y": 0, "w": 40, "h": 129 } }] },
+   { "name": "tyres", "keys": [{ "frame": 0, "bounds": {"x": 272, "y": 80, "w": 48, "h": 33 } }] }
+  ]
+ }
+}

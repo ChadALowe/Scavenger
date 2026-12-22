@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scavenger</title>
+<style>
+  html,body{margin:0;height:100%;background:#0c0d0f;overflow:hidden}
+  #game{height:100%;display:grid;place-items:center}
+  canvas{image-rendering:pixelated;display:block}
+  #tuning{position:fixed;top:8px;right:8px;width:270px;max-height:calc(100% - 40px);overflow:auto;
+    background:#17191ddd;color:#d8d8d2;font:12px system-ui;padding:12px;border:1px solid #3a3e45}
+  #tuning[hidden]{display:none}
+  #tuning label{display:grid;grid-template-columns:1fr auto;margin:7px 0}
+  #tuning input{grid-column:1/3;width:100%;accent-color:#ff8a3c}
+  #tuning button{margin:8px 6px 0 0}
+</style>
+</head>
+<body><div id="game"></div><aside id="tuning" hidden></aside>
+<script type="module" src="/src/main.ts"></script></body>
+</html>

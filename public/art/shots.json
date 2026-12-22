@@ -1,0 +1,136 @@
+{ "frames": [
+   {
+    "filename": "0",
+    "frame": { "x": 73, "y": 64, "w": 17, "h": 6 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 10, "y": 17, "w": 17, "h": 6 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 80
+   },
+   {
+    "filename": "1",
+    "frame": { "x": 51, "y": 52, "w": 17, "h": 8 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 9, "y": 16, "w": 17, "h": 8 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 80
+   },
+   {
+    "filename": "2",
+    "frame": { "x": 1, "y": 62, "w": 19, "h": 8 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 7, "y": 16, "w": 19, "h": 8 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 80
+   },
+   {
+    "filename": "3",
+    "frame": { "x": 51, "y": 64, "w": 21, "h": 10 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 6, "y": 15, "w": 21, "h": 10 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 80
+   },
+   {
+    "filename": "4",
+    "frame": { "x": 1, "y": 43, "w": 20, "h": 18 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 10, "y": 11, "w": 20, "h": 18 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 80
+   },
+   {
+    "filename": "5",
+    "frame": { "x": 68, "y": 1, "w": 20, "h": 20 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 10, "y": 10, "w": 20, "h": 20 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 80
+   },
+   {
+    "filename": "6",
+    "frame": { "x": 69, "y": 43, "w": 18, "h": 20 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 11, "y": 10, "w": 18, "h": 20 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 80
+   },
+   {
+    "filename": "7",
+    "frame": { "x": 69, "y": 22, "w": 20, "h": 20 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 10, "y": 10, "w": 20, "h": 20 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 80
+   },
+   {
+    "filename": "8",
+    "frame": { "x": 1, "y": 1, "w": 33, "h": 28 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 5, "y": 8, "w": 33, "h": 28 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 60
+   },
+   {
+    "filename": "9",
+    "frame": { "x": 35, "y": 27, "w": 33, "h": 24 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 5, "y": 12, "w": 33, "h": 24 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 60
+   },
+   {
+    "filename": "10",
+    "frame": { "x": 35, "y": 1, "w": 32, "h": 25 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 5, "y": 11, "w": 32, "h": 25 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 60
+   },
+   {
+    "filename": "11",
+    "frame": { "x": 1, "y": 30, "w": 31, "h": 12 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 1, "y": 14, "w": 31, "h": 12 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 60
+   },
+   {
+    "filename": "12",
+    "frame": { "x": 22, "y": 52, "w": 28, "h": 12 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 4, "y": 14, "w": 28, "h": 12 },
+    "sourceSize": { "w": 40, "h": 40 },
+    "duration": 60
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "shots.png",
+  "format": "RGBA8888",
+  "size": { "w": 91, "h": 75 },
+  "scale": "1",
+  "frameTags": [
+   { "name": "bullet", "from": 0, "to": 0, "direction": "forward", "color": "#000000ff" },
+   { "name": "slug", "from": 1, "to": 2, "direction": "forward", "color": "#000000ff" },
+   { "name": "returned", "from": 3, "to": 3, "direction": "forward", "color": "#000000ff" },
+   { "name": "junk", "from": 4, "to": 7, "direction": "forward", "color": "#000000ff" },
+   { "name": "wave", "from": 8, "to": 10, "direction": "forward", "color": "#000000ff" },
+   { "name": "breach", "from": 11, "to": 12, "direction": "forward", "color": "#000000ff" }
+  ]
+ }
+}

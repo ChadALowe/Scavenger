@@ -1,0 +1,29 @@
+{ "frames": [
+   {
+    "filename": "line-under.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 712, "h": 580 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 712, "h": 580 },
+    "sourceSize": { "w": 712, "h": 580 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "line-under.png",
+  "format": "RGBA8888",
+  "size": { "w": 712, "h": 580 },
+  "scale": "1",
+  "slices": [
+   { "name": "l-beam256", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 264, "w": 256, "h": 48 } }] },
+   { "name": "l-beam608", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 314, "w": 608, "h": 48 } }] },
+   { "name": "l-passage", "keys": [{ "frame": 0, "bounds": {"x": 232, "y": 450, "w": 384, "h": 128 } }] },
+   { "name": "l-rails", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 364, "w": 448, "h": 84 } }] },
+   { "name": "l-store", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 450, "w": 224, "h": 64 } }] },
+   { "name": "l-truss512", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 512, "h": 130 } }] },
+   { "name": "l-truss704", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 132, "w": 704, "h": 130 } }] }
+  ]
+ }
+}

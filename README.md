@@ -1,0 +1,51 @@
+# Scavenger
+
+A side-scrolling action game for the browser. Six areas in one long level, four kinds of enemies, a boss, and ten upgrades to build from the scrap you find.
+
+    npm install
+    npm run dev      # play at http://localhost:5188
+    npm run build    # makes the website in dist/, ready for any static host
+
+| Action | Keyboard / mouse | Gamepad |
+|---|---|---|
+| Move | A D or arrows | Stick or d-pad |
+| Jump, wall jump | Space, W, Up, Z | A |
+| Drop through a ledge | S or Down | Stick or d-pad down |
+| Blade (press 3 times) | J, X, left click | X |
+| Gun | K, C, right click | Y, right trigger |
+| Dodge | L, Shift | B, right bumper |
+| Workbench, field kit | E, Enter | D-pad up |
+| Pause menu | Esc, P | Start |
+
+M mute, F full screen, T live tuning. The pause menu also lists the moves you have built.
+
+Camps save the game in the browser (`localStorage`). "New game" in the pause menu starts over.
+
+## Where things are
+
+- `src/areas/`: one file per area, with its layout, enemies, secrets and look. `area.ts` explains the format, and `src/level.ts` puts the areas in order
+- `src/upgrades.ts`: names, prices and texts of the upgrades. What they do is in `src/player.ts`: search for `has('`
+- `src/tuning.ts`: movement and combat numbers
+- `src/enemies.ts`: enemy and boss behaviour
+- `src/world.ts`: lifts, crumbling floors, steam, crates and everything else in the level that changes
+- `src/shop.ts`, `src/screens.ts`, `src/hud.ts`: workbench, menus, and what is drawn over the game
+
+## Testing
+
+- `node tools/check-level.mjs`: works out every place the hero can reach, and reports camps, scrap or secrets out of reach and spots nobody can get out of. Run it after every change to a layout. `--route` lists the fastest way through
+- `node tools/play.mjs "pt.playthrough(1)"`: an automated player plays the whole game and reports times, hits, deaths and purchases. Needs `npm run dev`
+- `node tools/play.mjs "await map('street', 'street.png')"`: a whole area as one picture. More examples are at the top of the file
+
+## Art
+
+The Aseprite files in `art/` are the originals. Edit them by hand, then run `art/build.sh` in Git Bash to export what changed.
+
+- `hero`: animations with a layer per body part
+- `hound`, `scavenger`, `brute`, `magpie`, `boss`, `shots` and `fx`: enemies, projectiles and explosions. Glowing orange always means an attack is coming
+- `metro-*`, `street-*`, `hotel-*`, `line-*`, `glass-*`: tiles, backdrops and props of each area. The scrapyard uses the street's
+- `kit` and `ui`: crates, lifts and other parts every area shares, and the icons, menus and fonts
+- `art/scripts/lib.lua`: the shared palette and drawing helpers
+
+`art/build.sh redraw <name>` draws a file again from its script and **overwrites hand edits**, for example `redraw boss` or `redraw hotel`.
+Keep each character's canvas size, frame order and tag names, because the game relies on them.
+Tile sheets are 8 tiles wide. From top to bottom, their rows are: fill, walkable top, underside, edges and plants, hanging growth, decals, second top, second fill, thin platform, crumbling platform.

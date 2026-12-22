@@ -1,0 +1,3 @@
+# Unix line endings everywhere, or art/build.sh stops working in Git Bash
+* text=auto eol=lf
+*.aseprite binary

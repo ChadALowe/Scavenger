@@ -1,0 +1,25 @@
+{ "frames": [
+   {
+    "filename": "line-train.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 512, "h": 236 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 512, "h": 236 },
+    "sourceSize": { "w": 512, "h": 236 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "line-train.png",
+  "format": "RGBA8888",
+  "size": { "w": 512, "h": 236 },
+  "scale": "1",
+  "slices": [
+   { "name": "l-roof", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 131, "w": 512, "h": 58 } }] },
+   { "name": "l-skirt", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 190, "w": 512, "h": 46 } }] },
+   { "name": "l-train", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 512, "h": 128 } }] }
+  ]
+ }
+}

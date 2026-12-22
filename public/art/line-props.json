@@ -1,0 +1,46 @@
+{ "frames": [
+   {
+    "filename": "line-props.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 640, "h": 900 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 640, "h": 900 },
+    "sourceSize": { "w": 640, "h": 900 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "line-props.png",
+  "format": "RGBA8888",
+  "size": { "w": 640, "h": 900 },
+  "scale": "1",
+  "slices": [
+   { "name": "l-bench", "keys": [{ "frame": 0, "bounds": {"x": 343, "y": 1, "w": 92, "h": 40 } }] },
+   { "name": "l-bent", "keys": [{ "frame": 0, "bounds": {"x": 93, "y": 556, "w": 84, "h": 120 } }] },
+   { "name": "l-board", "keys": [{ "frame": 0, "bounds": {"x": 436, "y": 1, "w": 78, "h": 100 } }] },
+   { "name": "l-buffer", "keys": [{ "frame": 0, "bounds": {"x": 561, "y": 495, "w": 78, "h": 60 } }] },
+   { "name": "l-cabinet", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 556, "w": 44, "h": 56 } }] },
+   { "name": "l-cases", "keys": [{ "frame": 0, "bounds": {"x": 179, "y": 355, "w": 70, "h": 66 } }] },
+   { "name": "l-hammock", "keys": [{ "frame": 0, "bounds": {"x": 178, "y": 556, "w": 100, "h": 60 } }] },
+   { "name": "l-levers", "keys": [{ "frame": 0, "bounds": {"x": 464, "y": 495, "w": 96, "h": 58 } }] },
+   { "name": "l-lockers", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 355, "w": 116, "h": 78 } }] },
+   { "name": "l-mast", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 1, "w": 104, "h": 336 } }] },
+   { "name": "l-partition", "keys": [{ "frame": 0, "bounds": {"x": 333, "y": 495, "w": 130, "h": 26 } }] },
+   { "name": "l-perch", "keys": [{ "frame": 0, "bounds": {"x": 106, "y": 1, "w": 100, "h": 353 } }] },
+   { "name": "l-planter", "keys": [{ "frame": 0, "bounds": {"x": 118, "y": 355, "w": 60, "h": 46 } }] },
+   { "name": "l-point", "keys": [{ "frame": 0, "bounds": {"x": 46, "y": 556, "w": 46, "h": 26 } }] },
+   { "name": "l-rack", "keys": [{ "frame": 0, "bounds": {"x": 266, "y": 495, "w": 66, "h": 40 } }] },
+   { "name": "l-seat", "keys": [{ "frame": 0, "bounds": {"x": 199, "y": 495, "w": 66, "h": 34 } }] },
+   { "name": "l-semaphore", "keys": [{ "frame": 0, "bounds": {"x": 276, "y": 1, "w": 66, "h": 236 } }] },
+   { "name": "l-shelf", "keys": [{ "frame": 0, "bounds": {"x": 250, "y": 355, "w": 68, "h": 66 } }] },
+   { "name": "l-stump", "keys": [{ "frame": 0, "bounds": {"x": 207, "y": 1, "w": 68, "h": 226 } }] },
+   { "name": "l-ticket", "keys": [{ "frame": 0, "bounds": {"x": 515, "y": 1, "w": 42, "h": 70 } }] },
+   { "name": "l-ties", "keys": [{ "frame": 0, "bounds": {"x": 130, "y": 495, "w": 68, "h": 40 } }] },
+   { "name": "l-trolley3", "keys": [{ "frame": 0, "bounds": {"x": 452, "y": 434, "w": 96, "h": 30 } }] },
+   { "name": "l-trolley4", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 495, "w": 128, "h": 30 } }] },
+   { "name": "l-wires", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 434, "w": 450, "h": 60 } }] }
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+{ "frames": [
+   {
+    "filename": "line-walls.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 200, "h": 962 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 200, "h": 962 },
+    "sourceSize": { "w": 200, "h": 962 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "line-walls.png",
+  "format": "RGBA8888",
+  "size": { "w": 200, "h": 962 },
+  "scale": "1",
+  "slices": [
+   { "name": "l-wall-floor1", "keys": [{ "frame": 0, "bounds": {"x": 40, "y": 0, "w": 32, "h": 384 } }] },
+   { "name": "l-wall-floor2", "keys": [{ "frame": 0, "bounds": {"x": 40, "y": 440, "w": 32, "h": 512 } }] },
+   { "name": "l-wall-roof", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 32, "h": 960 } }] },
+   { "name": "l-wheels", "keys": [{ "frame": 0, "bounds": {"x": 80, "y": 0, "w": 56, "h": 200 } }] }
+  ]
+ }
+}

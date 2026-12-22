@@ -1,0 +1,31 @@
+{ "frames": [
+   {
+    "filename": "metro-props.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 256, "h": 224 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 256, "h": 224 },
+    "sourceSize": { "w": 256, "h": 224 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "metro-props.png",
+  "format": "RGBA8888",
+  "size": { "w": 256, "h": 224 },
+  "scale": "1",
+  "slices": [
+   { "name": "barrel", "keys": [{ "frame": 0, "bounds": {"x": 128, "y": 0, "w": 32, "h": 40 } }] },
+   { "name": "bench", "keys": [{ "frame": 0, "bounds": {"x": 32, "y": 0, "w": 64, "h": 32 } }] },
+   { "name": "cold", "keys": [{ "frame": 0, "bounds": {"x": 128, "y": 64, "w": 128, "h": 160 } }] },
+   { "name": "crate", "keys": [{ "frame": 0, "bounds": {"x": 96, "y": 0, "w": 32, "h": 32 } }] },
+   { "name": "flame0", "keys": [{ "frame": 0, "bounds": {"x": 160, "y": 0, "w": 32, "h": 40 } }] },
+   { "name": "flame1", "keys": [{ "frame": 0, "bounds": {"x": 192, "y": 0, "w": 32, "h": 40 } }] },
+   { "name": "flame2", "keys": [{ "frame": 0, "bounds": {"x": 224, "y": 0, "w": 32, "h": 40 } }] },
+   { "name": "lamp", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 32, "h": 56 } }] },
+   { "name": "warm", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 64, "w": 128, "h": 160 } }] }
+  ]
+ }
+}

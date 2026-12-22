@@ -1,0 +1,24 @@
+{ "frames": [
+   {
+    "filename": "line-junction.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 576, "h": 540 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 576, "h": 540 },
+    "sourceSize": { "w": 576, "h": 540 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "line-junction.png",
+  "format": "RGBA8888",
+  "size": { "w": 576, "h": 540 },
+  "scale": "1",
+  "slices": [
+   { "name": "l-box", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 300, "w": 200, "h": 236 } }] },
+   { "name": "l-bridge", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 576, "h": 289 } }] }
+  ]
+ }
+}
