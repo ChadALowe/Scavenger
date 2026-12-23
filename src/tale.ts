@@ -2,6 +2,7 @@
 import type Phaser from 'phaser';
 import type { GameScene } from './scene';
 import type { Screen } from './screens';
+import type { TuneId } from './sound/tunes';
 import { controls, type MenuKey } from './controls';
 import { clamp } from './geom';
 import { Page } from './menu';
@@ -31,7 +32,7 @@ export function fetchTale(s: Phaser.Scene, slides: Slide[]) {
 }
 
 /** Shows pictures one after the other, then whatever comes next. Any button goes on, Esc skips the rest. */
-export function tale(slides: Slide[], next: (s: GameScene) => void) {
+export function tale(slides: Slide[], tune: TuneId, next: (s: GameScene) => void) {
   const at = { slide: 0, t: 0, out: -1, waited: 0 }; // kept out here: a change of screen size makes the screen again, but must not start the story again
   return (s: GameScene): Screen => {
     const page = new Page(s, 30), mid = VIEW.w / 2, slack = (WIDTH - VIEW.w) / 2, touch = controls.by === 'touch';
@@ -84,6 +85,7 @@ export function tale(slides: Slide[], next: (s: GameScene) => void) {
     };
     draw();
     return {
+      tune,
       update(ms) {
         if (s.away) { controls.menu.length = 0; return; } // it waits
         const slide = slides[at.slide];

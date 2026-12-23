@@ -4,13 +4,16 @@ import { controls } from './controls';
 import { COMBO, T, type Swing } from './tuning';
 import { BOMBS, HAMMER, SCATTER, type Gear } from './weapons';
 import { HERO, Mover, type State } from './mover';
-import { approach, hits, type Rect } from './geom';
+import { TILE, approach, hits, type Rect } from './geom';
+import { areaAt } from './level';
 import { CRACKED_HITS } from './world';
 import { sfx } from './sfx';
 import { addSprite, setFlash, setPose, type Pose } from './art';
 
 const { w: W, h: H } = HERO;
 const CHARGE = 450, WIND = 4000, WIND_HITS = 4, MEND = 520; // ms, ms, hits, ms
+/** What the ground of each area sounds like. Platforms are metal, except where people lived. */
+const GROUND: Record<string, 'stone' | 'dirt' | 'wood' | 'metal'> = { metro: 'stone', street: 'dirt', hotel: 'wood', line: 'metal', glass: 'stone', scrapyard: 'dirt' };
 
 export class Player extends Mover {
   hp: number;
@@ -38,6 +41,7 @@ export class Player extends Mover {
   private landed = 0;    // ms left of the landing pose
   private gesture = { tag: 'shoot', ms: 0, t: 0 }; // what the arms do while the legs go on
   private stride = 0;    // px run, drives the run cycle so feet match speed
+  private steps = 0;     // how often a foot has come down
   private readonly sprite: Phaser.GameObjects.Image;
   private readonly ghosts: Phaser.GameObjects.Image[];
   private wasGrounded = true;
@@ -71,7 +75,7 @@ export class Player extends Mover {
     if (this.state === 'attack') this.set('move');
     this.combo = 0;
     this.act('swap', 180);
-    sfx.swap();
+    sfx('swap', this.cx);
   }
   /** A new weapon goes straight into the hand. */
   found(id: Gear) { if (id === 'bombs') this.bombs = BOMBS.most; else this.arm(true); }
@@ -102,12 +106,17 @@ export class Player extends Mover {
     if ((this.paleFor -= dt) <= 0) this.pale = 0;
     if (this.inHand > 0 && (this.inHand -= dt) <= 0) this.release();
     this.stride += ground ? Math.abs(v.vx) * dt / 1000 : 0;
+    const steps = Math.floor(this.stride / 42 + 0.4); // two to a run cycle
+    if (steps > this.steps && this.state === 'move' && ground) this.step(0.75 + Math.random() * 0.25);
+    this.steps = steps;
 
     if (ground) {
       this.plunged = false;
       if (!this.wasGrounded) {
         this.landed = this.fallSpeed > 200 ? 150 : 0;
         this.scene.burst(this.cx, this.cy + H / 2, 4, 0x777a80, 60);
+        this.step(1.2);
+        if (this.landed > 0) sfx('land', this.cx, Math.min(1.5, this.fallSpeed / 380));
       }
       const under = this.cy + H / 2 + 4, { world } = this.scene;
       if (this.scene.firmAt(this.cx - 26, under) && this.scene.firmAt(this.cx + 26, under) && !world.jets.some(j => hits(this.rect, j)))
@@ -143,7 +152,7 @@ export class Player extends Mover {
         controls.take('use', MEND); // a nervous second tap does not cost another one
         this.kits--; this.hp = Math.min(this.scene.stats.maxHp, this.hp + 2); this.pale = 0;
         this.scene.burst(this.cx, this.cy, 10, 0x72c2b0, 110);
-        sfx.camp();
+        sfx('mended', this.cx);
         this.set('move');
         break;
       case 'hurt':
@@ -163,12 +172,18 @@ export class Player extends Mover {
       this.plunged = false;
       if (this.has('kick')) this.dodgesLeft = 1;
     }
-    sfx.jump();
+    this.step(1.2);
+    sfx('jump', this.cx);
   }
   protected onDodge() {
     this.invuln = Math.max(this.invuln, T.dodgeInvuln);
     this.close = false; this.grazed.clear();
-    sfx.dodge();
+    sfx('dodge', this.cx);
+  }
+  /** A foot meets the ground. */
+  private step(gain: number) {
+    const area = areaAt(this.cx / TILE).id, ground = this.body.ledge ? (area === 'hotel' ? 'wood' : 'metal') : GROUND[area];
+    sfx(`step-${ground}`, this.cx, gain);
   }
 
   /** Show the arms doing something. */
@@ -184,11 +199,11 @@ export class Player extends Mover {
       this.struck.clear(); this.chipped = false;
       this.unlock();
       this.set('plunge');
-      sfx.swing();
+      sfx('plunge', this.cx);
       return;
     }
     if (controls.take('attack', since(150, 300))) { this.startSwing(this.primed > 0 ? this.swings.length - 1 : 0); return; }
-    if (this.kits > 0 && this.grounded && !this.scene.bench && !this.scene.note && this.hp < this.scene.stats.maxHp && controls.take('use', since(150))) { this.set('mend'); sfx.mend(); return; }
+    if (this.kits > 0 && this.grounded && !this.scene.bench && !this.scene.note && this.hp < this.scene.stats.maxHp && controls.take('use', since(150))) { this.set('mend'); sfx('mend', this.cx); return; }
     if (this.shotCd <= 0 && controls.take('shoot', since(this.shotgun ? 300 : 120))) this.shoot();
   }
 
@@ -210,7 +225,7 @@ export class Player extends Mover {
 
   private shoot() {
     this.shotCd = T.shotCooldown;
-    if (this.ammo <= 0) { sfx.empty(); this.scene.say(this.cx, this.cy - 48, 'EMPTY'); return; }
+    if (this.ammo <= 0) { sfx('empty', this.cx); this.scene.say(this.cx, this.cy - 48, 'EMPTY'); return; }
     if (this.shotgun) { this.scatter(); return; }
     this.ammo--; this.spent = 1;
     this.act('shoot', 170);
@@ -220,7 +235,7 @@ export class Player extends Mover {
       vx: this.facing * T.shotSpeed, vy: 0, damage: T.shotDamage, life: 760, kind: 'bullet',
     });
     this.scene.shake(1.5, 60);
-    sfx.shoot();
+    sfx('shoot', this.cx);
   }
 
   /** Both barrels, or what is left. */
@@ -238,12 +253,12 @@ export class Player extends Mover {
       });
     }
     this.scene.shake(1 + barrels * 1.5, 130);
-    sfx.scatter();
+    sfx('scatter', this.cx, barrels > 1 ? 1 : 0.75);
   }
 
   private toss() {
     this.shotCd = 380;
-    if (this.bombs <= 0) { sfx.empty(); this.scene.say(this.cx, this.cy - 48, 'NONE LEFT'); return; }
+    if (this.bombs <= 0) { sfx('empty', this.cx); this.scene.say(this.cx, this.cy - 48, 'NONE LEFT'); return; }
     this.bombs--;
     this.inHand = 60;
     this.act('throw', 240);
@@ -253,7 +268,7 @@ export class Player extends Mover {
       x: this.cx + this.facing * 8, y: this.cy - 18, w: 12, h: 12, vx: this.facing * BOMBS.vx + this.body.vx * 0.4, vy: BOMBS.vy + Math.min(0, this.body.vy * 0.3), g: BOMBS.g,
       friendly: true, damage: BOMBS.damage, life: 5000, kind: 'bottle',
     });
-    sfx.toss();
+    sfx('toss', this.cx);
   }
 
   /** Breach Round: hold Shoot, then let go. Costs 3 shells, with the bullet that pressing Shoot has fired. */
@@ -261,7 +276,7 @@ export class Player extends Mover {
     const ready = this.charged, cost = 3 - this.spent;
     if (this.has('breach') && controls.held.shoot && this.ammo >= cost && this.state !== 'hurt' && this.state !== 'dead') {
       this.aim += dt;
-      if (!ready && this.charged) { sfx.ready(); this.scene.burst(this.cx + this.facing * 20, this.cy - 8, 6, 0xc8f0dc, 90); }
+      if (!ready && this.charged) { sfx('ready', this.cx); this.scene.burst(this.cx + this.facing * 20, this.cy - 8, 6, 0xc8f0dc, 90); }
       return;
     }
     if (ready && ['attack', 'dodge', 'plunge'].includes(this.state)) return; // goes off as soon as both hands are free
@@ -272,7 +287,7 @@ export class Player extends Mover {
     this.body.vx -= this.facing * 240;
     this.discharge(26, { y: this.cy - 6, w: 22, h: 10, tall: 26, vx: this.facing * 760, vy: 0, damage: 8, life: 685, kind: 'breach', struck: new Set() });
     this.scene.shake(5, 140);
-    sfx.breach();
+    sfx('breach', this.cx);
   }
 
   /** Slipstream: a dodge cuts whoever it passes through. */
@@ -304,7 +319,7 @@ export class Player extends Mover {
     scene.freeze(hit ? 80 : 30);
     scene.shake(hit ? 4 : 2, 120);
     if (hit) { body.vy = -330; body.vx = -this.facing * 60; this.invuln = Math.max(this.invuln, 160); } else { this.landed = 150; scene.burst(this.cx, body.feet, 8, 0x777a80, 110); }
-    if (this.hammer && this.grounded) scene.hazards.show('quake', this.cx, body.feet);
+    if (this.hammer && this.grounded) { scene.hazards.show('quake', this.cx, body.feet); sfx('slam', this.cx, 0.8); } else if (!hit) { sfx('land', this.cx, 1.5); sfx('stone', this.cx, 0.4); }
     this.set('move');
   }
 
@@ -317,7 +332,7 @@ export class Player extends Mover {
     if (!slip && !drum) return;
     this.scene.burst(this.cx, this.cy, 7, 0xc8f0dc, 130);
     this.scene.freeze(35);
-    sfx.close();
+    sfx('close', this.cx);
   }
 
   private startSwing(i: number) {
@@ -337,7 +352,8 @@ export class Player extends Mover {
     if (!this.swung && this.t >= s.windup) {
       this.swung = true;
       if (this.grounded) v.vx = this.facing * s.lunge;
-      if (!s.heavy) sfx.swing(); else if (this.last) this.quake(); else sfx.heave();
+      if (s.heavy) sfx('heave', this.cx); else sfx(this.last ? 'swing3' : this.combo ? 'swing2' : 'swing1', this.cx);
+      if (s.heavy && this.last) this.quake();
       if (this.last && this.has('charge') && this.ammo > 0) this.ignite();
     }
     const blade = this.blade;
@@ -359,10 +375,10 @@ export class Player extends Mover {
   /** The hammer comes down on the ground. */
   private quake() {
     const { scene, body } = this, x = this.cx + this.facing * 42;
-    if (!this.grounded || !scene.firmAt(x, body.feet + 4)) { sfx.heave(); return; }
+    if (!this.grounded || !scene.firmAt(x, body.feet + 4)) return;
     scene.hazards.show('quake', x, body.feet);
     scene.shake(4, 160);
-    sfx.slam();
+    sfx('slam', x);
   }
 
   /** Powder Charge: goes off when there is someone to hit. */
@@ -375,7 +391,7 @@ export class Player extends Mover {
     for (const e of near) e.pierce(4, this.facing, 180);
     scene.strike(r, this.facing, 3); scene.hazards.clearAir(r);
     scene.shake(6, 160);
-    sfx.boom();
+    sfx('powder', this.cx + this.facing * 26);
   }
 
   private connect(blade: Rect, s: Swing) {
@@ -391,9 +407,9 @@ export class Player extends Mover {
     for (const p of this.scene.shots) {
       const sender = this.has('sender');
       if (p.friendly || (p.kind === 'wave' && sender < 2) || !hits(blade, { x: p.x - p.w / 2 - 6, y: p.y - p.h / 2 - 6, w: p.w + 12, h: p.h + 12 })) continue;
-      if (s.heavy && p.kind !== 'canister') { p.life = 0; this.scene.burst(p.x, p.y, 8, 0xffffff, 160); sfx.clank(); continue; } // too clumsy to aim with
+      if (s.heavy && p.kind !== 'canister') { p.life = 0; this.scene.burst(p.x, p.y, 8, 0xffffff, 160); sfx('clank', p.x); continue; } // too clumsy to aim with
       p.friendly = true;
-      if (p.kind === 'canister') { p.vx = this.facing * 460; p.vy = 0; p.life = 900; this.scene.freeze(50); sfx.clank(); continue; }
+      if (p.kind === 'canister') { p.vx = this.facing * 460; p.vy = 0; p.life = 900; this.scene.freeze(50); sfx('back', p.x); continue; }
       // A bullet goes back the way it came, to whoever fired it. Junk just flies off ahead.
       const speed = p.kind === 'bullet' ? -460 / (Math.hypot(p.vx, p.vy) || 1) : 0;
       if (speed) { p.vx *= speed; p.vy *= speed; } else { p.vx = this.facing * 460; p.vy = 0; }
@@ -402,7 +418,7 @@ export class Player extends Mover {
       if (sender > 1) this.load(2);
       this.scene.freeze(70);
       this.scene.burst(p.x, p.y, 8, 0xffffff, 160);
-      sfx.clank();
+      sfx('back', p.x);
     }
   }
 
@@ -411,7 +427,7 @@ export class Player extends Mover {
     if (this.pale <= 0 || ++this.wins < WIND_HITS) return;
     this.wins = 0; this.pale--; this.hp++;
     this.scene.burst(this.cx, this.cy - 10, 8, 0xc8564c, 100);
-    sfx.close();
+    sfx('won', this.cx);
   }
 
   /** Returns true if the hit landed. */
@@ -434,7 +450,7 @@ export class Player extends Mover {
     this.scene.freeze(90);
     this.scene.shake(5, 180);
     this.scene.burst(this.cx, this.cy, 10, 0xe8504a, 170);
-    sfx.hurt();
+    sfx(this.hp > 0 ? 'hurt' : 'die', this.cx);
     if (this.hp <= 0) { this.set('dead'); this.scene.playerDied(); }
   }
 

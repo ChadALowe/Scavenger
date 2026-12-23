@@ -57,10 +57,10 @@ export function noteCard(ids: NoteId[], then?: (s: GameScene) => Screen) {
       title.setY(y + 22); count.setY(y + 22); text.setY(y + 44); how.setY(y + h + 12);
     };
     draw();
-    sfx.paper();
+    sfx('paper');
     return {
       update(ms) {
-        const { mouse: m } = controls, leaf = (d: number) => { at.page = (at.page + d + ids.length) % ids.length; sfx.paper(); draw(); };
+        const { mouse: m } = controls, leaf = (d: number) => { at.page = (at.page + d + ids.length) % ids.length; sfx('paper'); draw(); };
         t += ms;
         for (const k of controls.menu.splice(0)) {
           if (t < 250) continue;

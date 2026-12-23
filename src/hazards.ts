@@ -17,14 +17,15 @@ interface Blow { x: number; y: number; t: number; tag: keyof typeof BLOWS; img: 
 
 export class Hazards {
   private clouds: Cloud[] = [];
-  private fires: Blaze[] = [];
+  /** Burning ground. */
+  fires: Blaze[] = [];
   private blows: Blow[] = [];
   constructor(private s: GameScene) {}
 
   /** Spores hang around (x, y) for a while. */
   cloud(x: number, y: number, ms: number) {
     this.clouds.push({ x, y, t: 0, ms: ms + OPEN, img: addSprite(this.s, 'spores', ['open', 0], 2.63) });
-    sfx.puff();
+    sfx('puff', x);
   }
   /** Set the ground under (x, y) on fire. Not where there is none within reach. */
   fire(x: number, y: number) {

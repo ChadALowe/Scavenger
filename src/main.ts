@@ -17,7 +17,7 @@ const game = new Phaser.Game({
   backgroundColor: '#0b0d10',
   pixelArt: true,
   banner: false,
-  audio: { noAudio: true }, // sounds are synthesised in sfx.ts
+  audio: { noAudio: true }, // the game makes its own: see sfx.ts
   scale: { mode: Phaser.Scale.NONE },
   scene: GameScene,
 });

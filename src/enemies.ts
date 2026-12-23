@@ -5,7 +5,7 @@ import { T } from './tuning';
 import { Body } from './body';
 import { TILE, approach, clamp, hits, type Rect } from './geom';
 import { sfx } from './sfx';
-import { addSprite, setFlash, setPose, type Pose, type Sheet } from './art';
+import { addSprite, setFlash, setPose, type Pose } from './art';
 
 // In the art, glowing orange always means "about to attack".
 const TELL = 0xff8a3c;
@@ -26,17 +26,21 @@ export abstract class Enemy {
   protected stride = 0; // px walked, drives walk cycles
   protected tint = 0xffffff;
   protected deathMs = 450;
+  /** What the blade meets when it hits. */
+  protected readonly skin: 'flesh' | 'metal' | 'plant' = 'flesh';
+  /** px between two steps that shake the ground, for those who are heavy enough. */
+  protected readonly tread: number = 0;
   private dropping = false;
   private landing = 0; // the floor it drops in on
   private readonly sprite: Phaser.GameObjects.Image;
 
   constructor(
-    protected scene: GameScene, sheet: Sheet, x: number, floor: number, readonly w: number, readonly h: number,
+    protected scene: GameScene, private readonly kind: Kind | 'boss', x: number, floor: number, readonly w: number, readonly h: number,
     public hp: number, protected minX: number, protected maxX: number,
   ) {
     this.maxHp = hp;
     this.body = new Body(x - w / 2, floor - h, w, h);
-    this.sprite = addSprite(scene, sheet, ['death', 0], 2.3);
+    this.sprite = addSprite(scene, kind, ['death', 0], 2.3);
   }
   get rect(): Rect { return { x: this.body.x, y: this.body.y, w: this.w, h: this.h }; }
   get cx() { return this.body.cx; }
@@ -59,6 +63,8 @@ export abstract class Enemy {
     return seen;
   }
   private noticed = -Infinity;
+  /** Whether it is after the hero right now. */
+  get alert() { return this.scene.clock - this.noticed < 600; }
   private scalded = 0;
   /** Steam and sparks hurt enemies too, but only while they are after the hero. Nobody walks into them on patrol. */
   touchJet(x: number) {
@@ -72,7 +78,7 @@ export abstract class Enemy {
     this.hp -= damage;
     this.flash = 90;
     this.scene.burst(this.cx, this.cy, 5, 0xffd9a0, 150, dir);
-    sfx.hit();
+    sfx(`hit-${this.skin}`, this.cx, 0.7);
     if (this.hp <= 0) this.die(dir);
   }
   /** Standing in fire: a bite every now and then. */
@@ -86,7 +92,9 @@ export abstract class Enemy {
   /** Start a warning. Never more than two at a time, so every attack can be read. */
   protected tell(state: string) {
     if (this.scene.enemies.filter(e => e !== this && !e.dead && e.state.startsWith('tell')).length > 1) return;
-    this.face(); this.body.vx = 0; this.set(state); sfx.tell();
+    this.face(); this.body.vx = 0; this.set(state);
+    sfx('tell', this.cx);
+    if (this.kind !== 'boss') sfx(`${this.kind}-tell`, this.cx);
   }
 
   destroy() { this.sprite.destroy(); }
@@ -105,7 +113,9 @@ export abstract class Enemy {
   update(dt: number) {
     this.t += dt;
     this.flash -= dt;
+    const steps = this.tread && Math.floor(this.stride / this.tread);
     this.stride += Math.abs(this.body.vx) * dt / 1000;
+    if (this.tread && this.body.down && Math.floor(this.stride / this.tread) > steps) sfx('thud', this.cx, 0.35);
     if (this.dropping) {
       this.body.drop = this.feet < this.landing - 16 ? 50 : 0; // past any platforms on the way
       if (this.body.down) {
@@ -113,6 +123,7 @@ export abstract class Enemy {
         this.set('idle');
         this.scene.burst(this.cx, this.feet, 10, 0x777a80, 40 + this.w * 2.4);
         if (this.w > 40) this.scene.shake(this.h > 60 ? 5 : 2, 160);
+        sfx('thud', this.cx, this.h > 60 ? 1 : 0.5);
       }
     } else if (this.stun > 0) {
       this.stun -= dt;
@@ -127,7 +138,7 @@ export abstract class Enemy {
     this.hp -= damage;
     this.flash = 90;
     this.scene.burst(this.cx - dir * this.w / 3, this.cy, 6, 0xffd9a0, 180, dir);
-    sfx.hit();
+    sfx(`hit-${this.skin}`, this.cx);
     if (this.hp <= 0) this.die(dir);
     else this.stagger(dir, knock);
   }
@@ -140,6 +151,7 @@ export abstract class Enemy {
     this.dead = true;
     this.scene.burst(this.cx, this.cy, 18, 0x9aa0a6, 240, dir);
     this.scene.shake(4, 140);
+    sfx(`${this.kind}-die`, this.cx);
     this.scene.foeDied(this, this.sprite, this.deathMs);
   }
   /** Looping progress for idle animations. */
@@ -170,7 +182,7 @@ class Hound extends Enemy {
         }
         break;
       case 'tell':
-        if (this.t > 360) { this.body.vx = this.facing * 330; this.body.vy = -210; this.set('leap'); }
+        if (this.t > 360) { this.body.vx = this.facing * 330; this.body.vy = -210; this.set('leap'); sfx('hound-leap', this.cx); }
         break;
       case 'leap':
         if (hits(this.rect, this.scene.player.rect)) this.scene.player.hurt(1, this.cx);
@@ -210,7 +222,7 @@ class Scavenger extends Enemy {
             x: this.cx + this.facing * 20, y: this.cy - 8, w: 10, h: 8, vx: dx / d * 250, vy: dy / d * 250,
             g: 0, friendly: false, damage: 1, life: 2600, kind: 'bullet', owner: this,
           });
-          sfx.shoot();
+          sfx('scavenger-shot', this.cx);
           this.set('rest');
         }
         break;
@@ -230,6 +242,8 @@ class Scavenger extends Enemy {
 /** Slow and armoured from the front. Open from behind, and after its slam. */
 class Brute extends Enemy {
   worth = 8;
+  protected readonly skin = 'metal';
+  protected readonly tread = 22;
   constructor(s: GameScene, x: number, f: number, a: number, b: number) { super(s, 'brute', x, f, 50, 78, 22, a, b); }
   guarded(dir: number) { return this.state !== 'rest' && dir === -this.facing; }
   private get slam(): Rect { return { x: this.facing > 0 ? this.cx : this.cx - 92, y: this.feet - 70, w: 92, h: 70 }; }
@@ -244,7 +258,7 @@ class Brute extends Enemy {
         } else this.body.vx = 0;
         break;
       case 'tell':
-        if (this.t > 620) { this.set('slam'); this.scene.shake(6, 200); this.scene.burst(this.cx + this.facing * 60, this.feet, 14, 0x9aa0a6, 200); sfx.boom(); }
+        if (this.t > 620) { this.set('slam'); this.scene.shake(6, 200); this.scene.burst(this.cx + this.facing * 60, this.feet, 14, 0x9aa0a6, 200); sfx('brute-slam', this.cx + this.facing * 40); }
         break;
       case 'slam':
         if (hits(this.slam, this.scene.player.rect)) this.scene.player.hurt(2, this.cx);
@@ -255,7 +269,7 @@ class Brute extends Enemy {
   }
   takeHit(damage: number, dir: number, knock: number, melee: boolean) {
     if (this.guarded(dir)) {
-      sfx.clank();
+      sfx('clank', this.cx);
       this.scene.burst(this.cx + this.facing * 28, this.cy, 5, 0xffffff, 170, -dir);
       if (melee) this.scene.player.body.vx = -dir * 130; // bounce off the armour
       return;
@@ -269,7 +283,7 @@ class Brute extends Enemy {
     super.takeHit(damage, dir, knock, false);
   }
   smash(damage: number, dir: number, knock: number) {
-    if (this.guarded(dir)) { sfx.crack(); this.pierce(damage / 2, dir, knock); } else super.takeHit(damage, dir, knock, true); // the armour takes half of it
+    if (this.guarded(dir)) { sfx('clank', this.cx); sfx('warden-break', this.cx, 0.6); this.pierce(damage / 2, dir, knock); } else super.takeHit(damage, dir, knock, true); // the armour takes half of it
   }
   protected pose(): Pose {
     switch (this.state) {
@@ -288,6 +302,7 @@ const HOVER = 106; // px between the floor and a magpie
  */
 class Magpie extends Enemy {
   worth = 3;
+  protected readonly skin = 'metal';
   readonly flies = true;
   get base() { return this.home + 22 + HOVER; }
   protected deathMs = 520;
@@ -324,7 +339,7 @@ class Magpie extends Enemy {
       case 'tell':
         if (this.t > 520) {
           this.scene.fire({ x: this.cx, y: this.feet + 6, w: 14, h: 14, vx: 0, vy: 0, g: 900, friendly: false, damage: 1, life: 6000, kind: 'canister' });
-          sfx.drop();
+          sfx('magpie-drop', this.cx);
           this.set('rest');
         }
         break;
@@ -372,7 +387,7 @@ class Warden extends Enemy {
       }
       case 'turn': if (this.t > 180) { this.facing = -this.facing; this.set('idle'); this.t = 250; } break;
       case 'tell':
-        if (this.t > 440) { body.vx = this.facing * 350; this.set('bash'); sfx.dodge(); }
+        if (this.t > 440) { body.vx = this.facing * 350; this.set('bash'); sfx('warden-bash', this.cx); }
         break;
       case 'bash':
         if (hits(this.door, this.scene.player.rect) && this.scene.player.hurt(1, this.cx)) this.scene.player.body.vx = this.facing * 330;
@@ -388,12 +403,12 @@ class Warden extends Enemy {
     this.scene.burst(this.cx - dir * 20, this.cy - 6, 12, 0xf2f5e8, 230, dir);
     this.scene.freeze(80); this.scene.shake(4, 150);
     this.scene.hazards.show('crash', this.cx - dir * 16, this.feet);
-    sfx.crack();
+    sfx('warden-break', this.cx);
   }
   takeHit(damage: number, dir: number, knock: number, melee: boolean) {
     if (!this.guarded(dir)) { super.takeHit(damage, dir, knock, melee); return; }
     if (melee && knock > 200) { this.crack(dir); return; }
-    sfx.clank();
+    sfx('clank', this.cx);
     this.scene.burst(this.cx + this.facing * 24, this.cy - 4, 5, 0xffffff, 170, -dir);
     this.body.vx += dir * 30;
     if (melee) this.scene.player.body.vx = -dir * 150; // bounce off the door
@@ -475,7 +490,7 @@ class Crawler extends Enemy {
       }
       case 'tell':
         if (Math.floor(this.t / 90) !== Math.floor((this.t - dt) / 90)) scene.burst(this.cx, body.y, 1, 0x6b7778, 40); // crumbs from the ceiling
-        if (this.t > 420) { this.letGo('drop'); sfx.drop(); }
+        if (this.t > 420) { this.letGo('drop'); sfx('crawler-drop', this.cx); }
         break;
       case 'drop':
         if (hits(this.rect, p.rect)) p.hurt(1, this.cx);
@@ -483,7 +498,7 @@ class Crawler extends Enemy {
         break;
       case 'tumble': if (body.down) this.land(-350); break;
       case 'rest': body.vx = approach(body.vx, 0, 700 * s); if (this.t > 1000) this.set('crouch'); break;
-      case 'crouch': body.vx = 0; if (this.t > 190) { this.set('rise'); body.vy = -580; body.drop = 1500; sfx.jump(); } break;
+      case 'crouch': body.vx = 0; if (this.t > 190) { this.set('rise'); body.vy = -580; body.drop = 1500; sfx('crawler-drop', this.cx, 0.5); } break;
       case 'rise':
         if (body.vy > -200) { // it has met the ceiling
           this.up = true; this.body.vx = 0; this.set('idle');
@@ -496,7 +511,7 @@ class Crawler extends Enemy {
     this.set('rest'); this.t = t;
     this.scene.burst(this.cx, this.feet, 7, 0x777a80, 110);
     this.scene.shake(2, 100);
-    sfx.thud();
+    sfx('crawler-land', this.cx);
   }
   protected stagger(dir: number, knock: number) {
     if (this.up) this.letGo('tumble');
@@ -519,6 +534,7 @@ class Crawler extends Enemy {
 /** A plant that defends itself: lobs seeds that burst into clouds, and blows one around itself when someone comes close. The blade can send its seeds away. */
 class Spitter extends Enemy {
   worth = 4;
+  protected readonly skin = 'plant';
   protected deathMs = 720;
   constructor(s: GameScene, x: number, f: number, a: number, b: number) { super(s, 'spitter', x, f, 32, 48, 8, a, b); }
   /** Grows out of the ground when it joins a fight. */
@@ -542,13 +558,13 @@ class Spitter extends Enemy {
             const air = 0.85 + i * 0.2, tx = p.cx + p.body.vx * 0.75 * i + (i && Math.abs(p.body.vx) < 40 ? facing * 54 : 0);
             scene.fire({ x, y, w: 12, h: 12, vx: clamp((tx - x) / air, -420, 420), vy: (p.body.feet - 8 - y) / air - g * air / 2, g, friendly: false, damage: 1, life: 4000, kind: 'spore', owner: this });
           });
-          sfx.spit();
+          sfx('spitter-spit', this.cx);
           this.set('spit');
         }
         break;
       case 'spit': if (this.t > 230) this.set('rest'); break;
       case 'rest': if (this.t > 1250) this.set('idle'); break;
-      case 'tellPuff': if (this.t > 500) { scene.hazards.cloud(this.cx, this.feet - 26, 1000); sfx.spit(); this.set('puff'); } break;
+      case 'tellPuff': if (this.t > 500) { scene.hazards.cloud(this.cx, this.feet - 26, 1000); this.set('puff'); } break;
       case 'puff': if (this.t > 240) this.set('rest'); break;
     }
   }
@@ -578,16 +594,20 @@ export function spawn(kind: Kind, s: GameScene, x: number, floor: number, a: num
  * A magpie's charge sent back at it stops it for a moment, like running into the wall does.
  */
 export class Boss extends Enemy {
+  protected readonly skin = 'metal';
+  protected readonly tread = 78;
   private last = '';
   private repeats = 0;
   private smoke = 0;
   private bird: Magpie | null = null;
   private hatch = 1200; // ms until the next one
   private jolted = -Infinity;
+  private raged = false;
   protected deathMs = 1100;
   constructor(s: GameScene, x: number, floor: number, a: number, b: number) {
     super(s, 'boss', x, floor, 104, 92, 150, a, b);
     this.state = 'wake';
+    sfx('boss-wake', this.cx);
   }
   get angry() { return this.hp < this.maxHp / 2; }
   private pick() {
@@ -597,9 +617,11 @@ export class Boss extends Enemy {
     if (next !== this.last) this.repeats = 0;
     this.last = next;
     this.tell(next);
+    if (this.state === 'tellCharge') sfx('boss-charge', this.cx); else if (this.state === 'tellLeap') sfx('boss-leap', this.cx);
   }
   protected think(dt: number) {
     const p = this.scene.player, quick = this.angry ? 0.72 : 1;
+    if (this.angry && !this.raged) { this.raged = true; sfx('boss-angry', this.cx); }
     if (this.angry && (this.smoke += dt) > 130) { // smokes from the exhausts below half health
       this.smoke = 0;
       this.scene.burst(this.cx - this.facing * 42, this.body.y + 6, 2, 0x4f5b60, 70);
@@ -610,7 +632,7 @@ export class Boss extends Enemy {
       this.bird.body.y = this.body.y - 20;
       this.scene.enemies.push(this.bird);
       this.scene.burst(this.cx, this.body.y, 12, 0x6b7778, 150);
-      sfx.clank();
+      sfx('clunk', this.cx, 2);
     }
     const touch = (n: number) => { if (hits(this.rect, p.rect)) p.hurt(n, this.cx); };
     switch (this.state) {
@@ -631,7 +653,7 @@ export class Boss extends Enemy {
           this.body.vx = 0;
           this.scene.shake(8, 260);
           this.scene.burst(this.cx + this.facing * 50, this.cy, 18, 0x9aa0a6, 260, -this.facing);
-          sfx.boom();
+          sfx('brute-slam', this.cx); sfx('boss-stun', this.cx);
           this.set('stunned');
         }
         break;
@@ -649,7 +671,7 @@ export class Boss extends Enemy {
         if (this.body.down && this.t > 200) {
           this.body.vx = 0;
           this.scene.shake(8, 260);
-          sfx.boom();
+          sfx('boss-land', this.cx);
           for (const dir of [-1, 1]) this.scene.fire({
             x: this.cx + dir * 60, y: this.feet - 13, w: 24, h: 26, vx: dir * (this.angry ? 320 : 250), vy: 0,
             g: 0, friendly: false, damage: 1, life: 3000, kind: 'wave', owner: this,
@@ -669,7 +691,7 @@ export class Boss extends Enemy {
               friendly: false, damage: 1, life: 3000, kind: 'junk', owner: this,
             });
           }
-          sfx.shoot();
+          sfx('boss-volley', this.cx);
           this.set('rest');
         }
         break;
@@ -684,6 +706,7 @@ export class Boss extends Enemy {
     this.jolted = this.scene.clock;
     this.body.vx = 0;
     this.scene.shake(6, 220);
+    sfx('boss-stun', this.cx);
     this.set('stunned');
   }
   protected die(dir: number) {
@@ -691,7 +714,6 @@ export class Boss extends Enemy {
     this.scene.burst(this.cx, this.cy, 60, TELL, 380);
     this.scene.freeze(260);
     this.scene.shake(12, 700);
-    sfx.boom();
     this.scene.bossDied();
   }
   protected pose(): Pose {

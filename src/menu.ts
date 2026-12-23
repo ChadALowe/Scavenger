@@ -27,7 +27,7 @@ export class Page {
 /** Whether the last tap was outside a panel. On a phone that closes it. */
 export const beside = (x: number, y: number, w: number, h: number) => { const { mouse: m, menu } = controls; return menu.includes('click') && (m.x < x || m.y < y || m.x > x + w || m.y > y + h); };
 
-export interface Item { text: string; act: () => void; /** Shown at the right of the line. */ value?: () => string; /** Has to be chosen twice; this text replaces the first one. */ sure?: string }
+export interface Item { text: string; act: () => void; /** Shown at the right of the line. */ value?: () => string; /** Has to be chosen twice; this text replaces the first one. */ sure?: string; /** Left and right change it. */ turn?: (by: number) => void }
 
 /** A list to choose from with keys, gamepad or mouse. With a wide `step` its lines are big enough for thumbs. */
 export class List {
@@ -46,15 +46,16 @@ export class List {
     this.draw();
   }
   update() {
-    const move = (d: number) => { this.at = (this.at + d + this.items.length) % this.items.length; this.asked = -1; sfx.pick(); };
+    const move = (d: number) => { this.at = (this.at + d + this.items.length) % this.items.length; this.asked = -1; sfx('pick'); };
     const { x, y, moved } = controls.mouse, over = x >= this.x - 6 && x < this.x + this.w + 6 ? Math.floor((y - this.y + this.lift) / this.step) : -1;
     if (moved && over >= 0 && over < this.items.length && over !== this.at) move(over - this.at);
     for (const k of controls.menu.splice(0)) {
       if (k === 'up') move(-1);
       else if (k === 'down') move(1);
+      else if (k === 'left' || k === 'right') this.items[this.at].turn?.(k === 'left' ? -1 : 1);
       else if (k === 'ok' || (k === 'click' && over === this.at)) {
         const item = this.items[this.at];
-        if (item.sure && this.asked !== this.at) { this.asked = this.at; sfx.pick(); } else { this.asked = -1; sfx.pick(); item.act(); return; }
+        if (item.sure && this.asked !== this.at) { this.asked = this.at; sfx('pick'); } else { this.asked = -1; sfx('ok'); item.act(); return; }
       }
     }
     this.draw();

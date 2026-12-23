@@ -11,7 +11,8 @@ import { Fixtures } from './fixtures';
 import { Hazards } from './hazards';
 import { CRACKED_HITS, World } from './world';
 import { T, toggleTuningPanel } from './tuning';
-import { sfx, toggleMute } from './sfx';
+import { isMuted, sfx, toggleMute } from './sfx';
+import { Score } from './score';
 import { POCKET, UPRIGHT, VIEW } from './view';
 import { Campfire, addSprite, loadArt, setPose, type Pose, type Sheet } from './art';
 import { SAVE_KEY, fresh, handOver, loadSave, writeSave, type Save } from './save';
@@ -114,6 +115,7 @@ export class GameScene extends Phaser.Scene {
   private shaking = { amount: 0, left: 0, total: 1 };
   private cam = { x: 0, y: 0 };
   private g!: Phaser.GameObjects.Graphics;
+  private readonly score = new Score();
 
   constructor() { super('game'); }
 
@@ -153,11 +155,10 @@ export class GameScene extends Phaser.Scene {
     this.begin();
     if (given) this.hud.title('Welcome back', `You now have a pipe hammer and a shotgun. ${controls.say('Q changes', 'The left bumper changes', 'The small button beside Attack changes')} weapons.`);
     else if (this.save.ms > 5000) this.hud.title('Welcome back', `${clockText(this.save.ms)} played.${controls.say(' Esc opens the menu.', ' Start opens the menu.', '')}`);
-    if (POCKET) { this.born = 1000; this.follow(0); this.show(startScreen); } // with the level behind it, not a black screen
-    else if (this.isNew) this.prologue();
+    if (POCKET || this.isNew) { this.born = 1000; this.follow(0); this.show(startScreen); } // with the level behind it, not a black screen
 
     const on = (key: string, act: () => void) => this.input.keyboard!.on(`keydown-${key}`, (e: KeyboardEvent) => { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) act(); });
-    on('M', toggleMute);
+    on('M', () => { toggleMute(); this.say(this.player.cx, this.player.cy - 48, isMuted() ? 'SOUND OFF' : 'SOUND ON'); });
     on('F', fullScreen);
     if (import.meta.env.DEV) on('T', toggleTuningPanel); // not on the website
 
@@ -180,8 +181,12 @@ export class GameScene extends Phaser.Scene {
   }
   /** Nobody has played this save yet. */
   get isNew() { return !this.save.ms; }
-  prologue() { this.show(tale(PROLOGUE, s => s.close())); }
+  prologue() { this.show(tale(PROLOGUE, 'tale', s => s.close())); }
   private get playing() { return !this.screen && this.deadFor < 0 && !this.won; }
+  /** The hero is down, and will wake up at the last camp. */
+  get fallen() { return this.deadFor >= 0 && !this.won; }
+  /** Whether the fire at a camp has been lit. The first camp has none. */
+  burns(i: number) { return i > 0 && (i <= this.campIndex || this.save.camps.includes(CAMPS[i].id)); }
   /** Nobody is looking: another window is in front, or the phone is held upright. */
   get away() { return this.left || (POCKET && UPRIGHT.matches); }
 
@@ -331,7 +336,7 @@ export class GameScene extends Phaser.Scene {
     this.boom(x, y, 'boom');
     this.burst(x, y, 12, 0x6b7778, 230);
     this.shake(4, 180);
-    sfx.boom();
+    sfx('boom', x);
     for (const e of [...this.enemies]) if (!e.dead && near(e.rect)) { e.pierce(own ? 6 : 4, Math.sign(e.cx - x) || 1, 130); if (own && !e.dead) e.jolt(); }
     const r = { x: x - BLAST, y: y - BLAST, w: 2 * BLAST, h: 2 * BLAST };
     this.strike(r, 1, CRACKED_HITS); this.hazards.clearAir(r);
@@ -345,18 +350,18 @@ export class GameScene extends Phaser.Scene {
       c.broken = any = true;
       this.burst(c.x, c.y - 14, 12, 0x90795a, 190, dir);
       if (this.take(c.id)) this.spill(c.x, c.y - 16, c.scrap);
-      sfx.crate();
+      sfx('crate', c.x);
     }
     for (const c of this.world.cracked) if (c.hits < CRACKED_HITS && hits(r, { x: c.rect.x - 4, y: c.rect.y, w: c.rect.w + 8, h: c.rect.h })) {
       any = true;
       this.shake(3, 120);
       const face = { x: clamp(r.x + r.w / 2, c.rect.x, c.rect.x + c.rect.w), y: clamp(r.y + r.h / 2, c.rect.y, c.rect.y + c.rect.h) };
-      if ((c.hits += force) < CRACKED_HITS) { this.burst(face.x, face.y, 8, 0x6b7778, 150, -dir); sfx.clank(); continue; }
+      if ((c.hits += force) < CRACKED_HITS) { this.burst(face.x, face.y, 8, 0x6b7778, 150, -dir); sfx('stone', face.x); continue; }
       this.world.grid.fill(c.box, false);
       this.scenery.refresh(c.box);
       for (let i = 0; i < 5; i++) this.burst(c.rect.x + Math.random() * c.rect.w, c.rect.y + Math.random() * c.rect.h, 7, i % 2 ? 0x4f5b60 : 0x6b7778, 210, dir);
       this.take(c.id);
-      sfx.boom();
+      sfx('collapse', face.x);
     }
     return any;
   }
@@ -391,7 +396,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (quiet) return;
     this.say(c.x * TILE, c.y * TILE - 98, isNew ? 'Camp reached' : 'Rested');
-    sfx.camp();
+    sfx(isNew ? 'camp' : 'rested');
   }
 
   // --- loop ------------------------------------------------------------------
@@ -404,10 +409,11 @@ export class GameScene extends Phaser.Scene {
     for (; this.lag > STEP - 0.01; this.lag -= STEP) if (!this.screen) this.tick();
     if (this.screen && this.thumbs !== (controls.by === 'touch')) this.show(this.maker); // thumbs need bigger buttons than a mouse
     if (this.screen) this.screen.update(delta);
-    else if (controls.menu.includes('pause') && this.playing) this.show(pauseScreen);
+    else if (controls.menu.includes('pause') && this.playing) { sfx('ok'); this.show(pauseScreen); }
     else controls.menu.length = 0;
     if (this.unsaved && (this.unsaved += delta) > 1500) this.store();
     this.draw(delta);
+    this.score.update(this, delta);
   }
 
   private tick() {
@@ -419,7 +425,7 @@ export class GameScene extends Phaser.Scene {
   private step(dt: number) {
     controls.tick(dt);
     this.born += dt;
-    if (!this.won) this.save.ms += dt; else if ((this.wonFor += dt) > 2600) { this.show(tale(this.found.notes < NOTES.length ? EPILOGUE : [...EPILOGUE, VISIT], s => s.show(resultsScreen))); return; }
+    if (!this.won) this.save.ms += dt; else if ((this.wonFor += dt) > 2600) { this.show(tale(this.found.notes < NOTES.length ? EPILOGUE : [...EPILOGUE, VISIT], 'end', s => s.show(resultsScreen))); return; }
     if (this.deadFor >= 0 && !this.won && (this.deadFor += dt) > 1300) { this.retry(); return; } // a win still counts when both fall
     const { world, player: p } = this;
     world.step(dt, p.body);
@@ -448,14 +454,14 @@ export class GameScene extends Phaser.Scene {
       l.taken = true;
       this.burst(l.x, l.y - 10, 8, 0xffe3a0, 120);
       if (this.take(l.id)) this.gain(l.amount);
-      sfx.scrap();
+      sfx(l.amount >= 5 ? 'hoard' : 'scrap', l.x);
     }
     for (const f of world.gear) if (!f.taken && hits(r, { x: f.x - 14, y: f.y - 40, w: 28, h: 40 })) {
       f.taken = true;
       this.take(`gear:${f.id}`);
       p.found(f.id);
       this.burst(f.x, f.y - 16, 14, 0xffe3a0, 150);
-      sfx.camp();
+      sfx('found');
       this.show(s => gearCard(s, f.id));
       return;
     }
@@ -463,7 +469,7 @@ export class GameScene extends Phaser.Scene {
       this.save.secrets.push(s.id);
       this.unsaved ||= 1;
       this.hud.title('SECRET FOUND', `${this.save.secrets.length} of ${SECRETS.length}`);
-      sfx.camp();
+      sfx('secret');
     }
     for (const o of OMENS) if (hits(r, o.rect) && this.take(o.id)) this.omen = { img: addSprite(this, 'boss', ['charge', 0], o.depth).setTint(0x2b363d).setTintMode(Phaser.TintModes.FILL).setAlpha(0.7), feet: o.feet, t: -500, steps: 0 };
     // Jumping over the fire counts as reaching it, too, however high.
@@ -491,7 +497,7 @@ export class GameScene extends Phaser.Scene {
       this.call('nine');
       if (fetchTale(this, [...EPILOGUE, VISIT])) this.load.start(); // to have them ready when it falls
       this.shake(5, 300);
-      sfx.boom();
+      sfx('shutter', ARENA.door[0] * TILE);
     }
   }
 
@@ -505,14 +511,15 @@ export class GameScene extends Phaser.Scene {
         for (const g of f.gates) this.world.grid.fill(g);
         this.fixtures!.shut(f.gates);
         this.shake(4, 220);
-        sfx.boom();
+        for (const g of f.gates) sfx('shutter', g[0] * TILE);
+        sfx('drums');
       }
       if (f.state !== 'on' || f.foes.some(e => !e.dead)) continue;
       if ((f.rest -= dt) > 0) continue;
       f.wave++; f.rest = 700;
       if (f.wave < f.waves.length) {
         f.foes = f.waves[f.wave].map(foe => { const e = this.addFoe(foe); e.arrive(); this.burst(e.cx, e.cy, 16, 0x6b7778, 170); return e; });
-        sfx.tell();
+        if (f.wave) sfx('drums', undefined, 0.6);
         continue;
       }
       f.state = 'done';
@@ -520,7 +527,8 @@ export class GameScene extends Phaser.Scene {
       if (this.take(f.id)) this.spill(this.player.cx, this.player.cy - 60, 10);
       for (const g of f.gates) this.world.grid.fill(g, false);
       this.fixtures!.open();
-      sfx.camp();
+      for (const g of f.gates) sfx('chain', g[0] * TILE);
+      sfx('victory');
     }
   }
 
@@ -556,7 +564,7 @@ export class GameScene extends Phaser.Scene {
   /** A spore bursts into a cloud on whatever it meets. A shot pops it in the air. True when it is gone. */
   private sow(p: Shot, r: Rect, s: number) {
     const mine = this.shots.find(o => o.friendly && o.life > 0 && o.kind !== 'bottle' && o.kind !== 'canister' && Math.abs(o.x - p.x) < 15 && Math.abs(o.y - p.y) < 20);
-    if (mine) { if (!mine.struck) mine.life = 0; this.burst(p.x, p.y, 10, 0xa7ad5a, 150); sfx.puff(); return true; }
+    if (mine) { if (!mine.struck) mine.life = 0; this.burst(p.x, p.y, 10, 0xa7ad5a, 150); sfx('puff', p.x); return true; }
     const landed = p.vy > 0 && this.world.ledges.some(l => l.on && p.x > l.x && p.x < l.x + l.w && p.y + 6 >= l.y && p.y + 6 - p.vy * s <= l.y + 1);
     if (!landed && !this.solidAt(p.x, p.y + 5) && !this.solidAt(p.x, p.y) && !(hits(r, this.player.rect) && this.player.hurt(p.damage, p.x))) return false;
     this.burst(p.x, p.y, 6, 0xa7ad5a, 120);
@@ -579,7 +587,7 @@ export class GameScene extends Phaser.Scene {
       if (p.on) { p.x += p.on.dx; p.y = p.on.y - 7; }
       const before = p.fuse;
       p.fuse -= s * 1000;
-      if (Math.floor(before / 130) !== Math.floor(p.fuse / 130)) sfx.beep();
+      if (Math.floor(before / 130) !== Math.floor(p.fuse / 130)) sfx('beep', p.x);
       if (p.fuse <= 0) go(false);
       return;
     }
@@ -590,7 +598,7 @@ export class GameScene extends Phaser.Scene {
       p.on = ledges.find(l => l.on && p.x > l.x && p.x < l.x + l.w && Math.abs(feet - l.y) < 1.2) ?? null;
       if (p.on || this.solidAt(p.x, feet)) { p.vy = 0; p.fuse ??= FUSE; break; }
     }
-    if (this.world.water.some(w => p.x > w.x && p.x < w.x + w.w && p.y > w.y + 10)) { p.life = 0; this.burst(p.x, p.y - 6, 12, 0x72c2b0, 170); sfx.splash(); }
+    if (this.world.water.some(w => p.x > w.x && p.x < w.x + w.w && p.y > w.y + 10)) { p.life = 0; this.burst(p.x, p.y - 6, 12, 0x72c2b0, 170); sfx('splash', p.x); }
   }
 
   /** A firebomb breaks on whatever it meets, and sets the ground there on fire. Water puts it out. */
@@ -598,7 +606,7 @@ export class GameScene extends Phaser.Scene {
     const { water, ledges } = this.world, side = Math.sign(p.vx) || 1, base = p.y + 7;
     p.vy = Math.min(T.maxFall, p.vy + p.g * s);
     p.x += p.vx * s; p.y += p.vy * s;
-    if (water.some(w => p.x > w.x && p.x < w.x + w.w && p.y > w.y + 10)) { p.life = 0; this.burst(p.x, p.y - 6, 12, 0x72c2b0, 170); sfx.splash(); return; }
+    if (water.some(w => p.x > w.x && p.x < w.x + w.w && p.y > w.y + 10)) { p.life = 0; this.burst(p.x, p.y - 6, 12, 0x72c2b0, 170); sfx('splash', p.x); return; }
     const r = { x: p.x - 8, y: p.y - 8, w: 16, h: 16 }, wall = this.solidAt(p.x + side * 5, p.y);
     const landed = p.vy > 0 && ledges.some(l => l.on && p.x > l.x && p.x < l.x + l.w && base <= l.y + 1 && p.y + 7 >= l.y);
     if (!wall && !landed && p.life > 0 && !this.solidAt(p.x, p.y + 6) && !this.solidAt(p.x, p.y - 6) && !this.enemies.some(e => !e.dead && hits(r, e.rect)) && !this.strike(r, side, CRACKED_HITS)) return;
@@ -608,7 +616,7 @@ export class GameScene extends Phaser.Scene {
     this.strike(near, side, CRACKED_HITS);
     this.hazards.clearAir(near); this.hazards.fire(x, p.y);
     this.shake(3, 140); this.freeze(30);
-    sfx.glass();
+    sfx('glass', x);
   }
 
   /** Sparks, falling corpses and flying scrap. */
@@ -632,7 +640,7 @@ export class GameScene extends Phaser.Scene {
         if (this.solidAt(b.x + b.vx * s, b.y)) b.vx *= -0.5;
       } else { const pull = Math.min(900, 160 + (b.t - 420) * 1.6); b.vx = dx / d * pull; b.vy = dy / d * pull; }
       b.x += b.vx * s; b.y += b.vy * s;
-      if (b.t > 420 && d < 20) { this.gain(b.amount); b.img.destroy(); sfx.scrap(); }
+      if (b.t > 420 && d < 20) { this.gain(b.amount); b.img.destroy(); sfx('scrap', b.x); }
     }
     this.bits = this.bits.filter(b => b.img.active);
     for (const b of this.booms) if ((b.t += dt) > (b.tag === 'boom' ? 420 : 260)) b.img.destroy();
@@ -645,7 +653,7 @@ export class GameScene extends Phaser.Scene {
     if (!o) return;
     o.t += dt;
     const far = Math.max(0, o.t) * 0.16, steps = Math.floor(far / 78);
-    if (steps > o.steps) { o.steps = steps; this.shake(2.5, 200); sfx.thud(); }
+    if (steps > o.steps) { o.steps = steps; this.shake(2.5, 200); sfx('thud', this.cam.x + VIEW.w + 150 - far, 1.3); }
     if (far > VIEW.w + 300) { o.img.destroy(); this.omen = null; return; }
     setPose(o.img, ['charge', (far / 156) % 1], this.cam.x + VIEW.w + 150 - far, o.feet, -1);
   }
@@ -695,7 +703,7 @@ export class GameScene extends Phaser.Scene {
     this.scenery.draw(cx, cy, VIEW, this.clock);
     this.fixtures!.draw(this.clock - this.drawn);
     this.drawn = this.clock;
-    this.fires.forEach((f, i) => f.draw(i < this.campIndex || this.save.camps.includes(CAMPS[i + 1].id), this.clock));
+    this.fires.forEach((f, i) => f.draw(this.burns(i + 1), this.clock));
     for (const e of this.enemies) {
       e.draw();
       if (e.hp < e.maxHp && e !== this.boss) {
@@ -726,7 +734,7 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(charged ? (this.clock % 160 < 80 ? 0xf2f5e8 : 0x72c2b0) : aim > 170 + i * 90 ? 0x388a87 : 0x2a3137).fillRect(x, y, 6, 4);
     }
     for (const s of this.sparks) g.fillStyle(s.color).fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
-    const dead = this.deadFor >= 0 && !this.won;
+    const dead = this.fallen;
     this.hud.fade = dead ? clamp((this.deadFor - 500) / 600, 0, 1) : clamp(1 - this.born / 350, 0, 1);
     this.hud.draw(this.screen ? 0 : delta, dead);
     this.radio.draw(this.screen ? 0 : delta);

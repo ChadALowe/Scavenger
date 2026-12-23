@@ -23,7 +23,7 @@ Six areas in one long level, seven kinds of enemies, a boss, ten upgrades to bui
 
 On phones and tablets there are on-screen controls: a stick that comes to the left thumb, and buttons for the right one. A button for the workbench, a note or the field kit shows up when it is of use, and two small ones for the weapons once you have found them.
 
-M mute, F full screen. The pause menu also lists the moves you have built and the notes you have read, and it opens by itself when another window comes to the front.
+M mute, F full screen. The pause menu also has the volume of the music and the effects, lists the moves you have built and the notes you have read, and opens by itself when another window comes to the front.
 
 Camps save the game in the browser (`localStorage`). "New game" in the pause menu starts over.
 
@@ -46,6 +46,20 @@ Camps save the game in the browser (`localStorage`). "New game" in the pause men
 - `src/world.ts`: lifts, crumbling floors, steam, crates and everything else in the level that changes
 - `src/touch.ts`, `src/view.ts`: the on-screen controls, and the size of the picture. The rest of the phone setup is in `src/main.ts`, `index.html` and `public/manifest.webmanifest`
 - `src/shop.ts`, `src/screens.ts`, `src/hud.ts`: workbench, menus, and what is drawn over the game
+- `src/sfx.ts`, `src/score.ts`, `src/sound/`: see below
+
+## Sound
+
+There are no sound files. The game works out every effect, all the music and the background noise itself while it runs, in a thread of its own. Browsers keep it silent until the first key or tap.
+
+- `src/sfx.ts`: what the rest of the game calls to be heard, and the volumes
+- `src/score.ts`: which music plays when, how tense it is, and whatever hums, hisses or burns nearby
+- `src/sound/clips.ts`: a recipe for each effect, with how loud it is
+- `src/sound/tunes.ts`: the music. Each area has a tune, and so have the story, the boss and the ending. The parts marked `hot` only play in a fight. `band.ts` plays them, `voices.ts` has the instruments
+- `src/sound/air.ts`: the background noise and the echo of each area
+- `src/sound/studio.ts` makes the sounds, `mixer.ts` plays them. Only `mixer.ts` touches the browser's audio
+
+To hear one while you work on it, `node tools/hear.mjs metro metro.wav` writes it to a file. Without a name it lists all of them.
 
 ## Testing
 

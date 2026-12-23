@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import type { GameScene } from './scene';
 import { addProp } from './scenery';
 import { INK, pinned } from './text';
-import { sfx } from './sfx';
+import { sfx, speak } from './sfx';
 import { VIEW } from './view';
 
 const W = 366, H = 42, Y = 23;
@@ -28,7 +28,7 @@ export class Radio {
     if (this.waiting.some(w => w.id === id)) return; // it is just doing so
     if (!this.waiting.length) this.t = -260; // it crackles first
     this.waiting.push(...texts.map((text, i) => ({ id, text, heard: i === texts.length - 1 ? heard : undefined })));
-    sfx.radio();
+    sfx('radio');
   }
   stop() { this.waiting = []; }
   private get parts() { return [this.box, this.set, this.wave, this.text]; }
@@ -40,8 +40,9 @@ export class Radio {
     const before = Math.floor(this.t / LETTER), all = text.length;
     this.t += ms;
     const n = Math.min(all, Math.max(0, Math.floor(this.t / LETTER))), end = all * LETTER + stay(text), talks = n < all;
-    if (talks && n !== before && n % 3 === 0) sfx.voice();
-    if (this.t > end) { this.waiting.shift()!.heard?.(); this.t = 0; if (this.waiting.length) sfx.voice(); }
+    // It speaks as fast as the letters come: one syllable for each group of vowels.
+    if (talks && n > 0 && n !== before && !/[aeiouy]/i.test(text[n - 2] ?? '')) speak(text[n - 1]);
+    if (this.t > end) { this.waiting.shift()!.heard?.(); this.t = 0; }
     // It comes down from the top edge, and goes back up at the end.
     const x = Math.round((VIEW.w - W) / 2), last = this.waiting.length <= 1, slide = Math.round(12 * Math.max(0, -this.t / 260, last ? 1 - (end - this.t) / 200 : 0) / 3) * 3;
     const frame = Math.floor(this.t / 110);

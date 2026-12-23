@@ -1,13 +1,21 @@
-// Screens that stop the game while they are open: the start on a phone, the pause menu and the results. The workbench is in shop.ts, the pictures of the story in tale.ts, and notes in cards.ts.
+// Screens that stop the game while they are open: the start, the pause menu, the volume and the results. The workbench is in shop.ts, the pictures of the story in tale.ts, and notes in cards.ts.
 import type { GameScene } from './scene';
 import { controls } from './controls';
 import { List, Page, beside, type Item } from './menu';
 import { INK } from './text';
-import { isBlocked, isMuted, toggleMute } from './sfx';
+import { LOUDEST, isBlocked, isMuted, level, setLevel, sfx, toggleMute, type Dial } from './sfx';
+import type { TuneId } from './sound/tunes';
 import { POCKET, VIEW } from './view';
 import { noteCard } from './cards';
 
-export interface Screen { update(ms: number): void; destroy(): void }
+export interface Screen {
+  update(ms: number): void;
+  destroy(): void;
+  /** Music of its own. */
+  tune?: TuneId;
+  /** The music behind it is not muffled. */
+  clear?: boolean;
+}
 
 export const clockText = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -28,7 +36,7 @@ export function fullScreen() {
 function play(s: GameScene) { s.close(); if (POCKET && CAN_FILL && wanted && !document.fullscreenElement) fullScreen(); }
 
 // --- screens -------------------------------------------------------------------
-/** Browsers allow full screen and sound only after a tap, so on a phone the game starts with one. */
+/** Browsers allow sound and full screen only after a tap or a key, so a phone always starts with this, and a computer when there is a story to tell. */
 export function startScreen(s: GameScene): Screen {
   const page = new Page(s), mid = VIEW.w / 2;
   page.shade(0.6);
@@ -37,6 +45,7 @@ export function startScreen(s: GameScene): Screen {
   if (APPLE && !INSTALLED) page.text(mid, VIEW.h - 52, 'For full screen: tap Share, then Add to Home Screen', INK.plain).setOrigin(0.5, 0);
   let t = 0;
   return {
+    clear: true,
     update(ms) {
       tap.setAlpha((t += ms) % 1300 < 900 ? 1 : 0.4);
       if (controls.menu.some(k => k === 'ok' || k === 'click' || k === 'pause')) { play(s); if (s.isNew) s.prologue(); }
@@ -65,7 +74,7 @@ export function pauseScreen(s: GameScene): Screen {
   const list = new List(page, [
     { text: 'Resume', act: () => play(s) },
     { text: 'Back to the last camp', act: () => { play(s); s.retry(); } },
-    { text: 'Sound', value: () => (isMuted() ? 'off' : isBlocked() ? controls.say('press a key', 'press a key', 'tap') : 'on'), act: () => { toggleMute(); } },
+    { text: 'Sound', value: () => (isMuted() ? 'off' : isBlocked() ? controls.say('press a key', 'press a key', 'tap') : 'on'), act: () => s.show(soundScreen) },
     ...(CAN_FILL ? [full] : []),
     ...(s.read.length ? [{ text: 'Notes', value: () => `${s.read.length} of ${s.found.allNotes}`, act: () => s.show(noteCard(s.read, pauseScreen)) }] : []),
     { text: 'New game', sure: SURE(), act: () => { play(s); s.restart(); } },
@@ -76,6 +85,53 @@ export function pauseScreen(s: GameScene): Screen {
   page.text(VIEW.w / 2, y + h - 30, line.join('     '), INK.good).setOrigin(0.5, 0);
   return {
     update() { if (controls.menu.some(k => k === 'back' || k === 'pause') || (touch && beside(x, y, w, h))) play(s); else list.update(); },
+    destroy() { page.destroy(); },
+  };
+}
+
+/** How loud the music and the effects are. Both can be heard while they are changed. */
+export function soundScreen(s: GameScene): Screen {
+  const page = new Page(s), touch = controls.by === 'touch', w = touch ? 432 : 316, h = touch ? 244 : 156, x = (VIEW.w - w) / 2, y = (VIEW.h - h) / 2;
+  const step = touch ? 44 : 22, left = x + 22, top = y + (touch ? 56 : 50), at = touch ? 126 : 82, size = touch ? 46 : 18, gap = touch ? 11 : 9; // `at`: where the first button starts
+  page.shade(0.6);
+  page.plate('panel', x, y, w, h);
+  page.text(VIEW.w / 2, y + 16, 'Sound', INK.bright, 'title').setOrigin(0.5, 0);
+  const set = (what: Dial, to: number) => { setLevel(what, to); sfx(what === 'effects' ? 'crate' : 'pick'); };
+  const item = (what: Dial, text: string): Item => ({
+    text, value: () => (isMuted() ? '-' : String(level(what))), turn: by => set(what, level(what) + by), act: () => set(what, (level(what) + 1) % (LOUDEST + 1)),
+  });
+  const leave = () => s.show(pauseScreen);
+  const list = new List(page, [item('music', 'Music'), item('effects', 'Effects'), { text: 'Sound', value: () => (isMuted() ? 'off' : 'on'), act: toggleMute, turn: toggleMute }, { text: 'Back', act: leave }], left, top, w - 44, step);
+  // On the first two lines: less, ten bars, more.
+  const block = (bx: number, by: number, bw: number, bh: number, color = 0x0b0d10) => page.keep(s.add.rectangle(bx, by, bw, bh, color).setOrigin(0).setScrollFactor(0).setDepth(23));
+  const less = left + at, bars = less + size + 8, more = bars + LOUDEST * gap + 5;
+  const dials = (['music', 'effects'] as const).map((what, i) => {
+    const mid = top + i * step + (touch ? 8 : 5), long = touch ? 14 : 8, thick = touch ? 4 : 2;
+    for (const bx of [less, more]) {
+      page.plate('slot', bx, mid - (touch ? 17 : 9), size, touch ? 34 : 18, 5).setDepth(22.5);
+      block(bx + (size - long) / 2, mid - thick / 2, long, thick, INK.plain);
+    }
+    block(more + (size - thick) / 2, mid - long / 2, thick, long, INK.plain);
+    return { what, mid, lit: Array.from({ length: LOUDEST }, (_, k) => { const tall = (touch ? 6 : 4) + k * (touch ? 2 : 1), y = mid + (touch ? 12 : 7) - tall; block(bars + k * gap - 1, y - 1, gap - 1, tall + 2); return block(bars + k * gap, y, gap - 3, tall); }) };
+  });
+  /** Which of these was tapped, if it was one of them. */
+  const tapped = () => {
+    const { x: mx, y: my } = controls.mouse, dial = dials.find(d => Math.abs(my - d.mid) <= step / 2);
+    if (!dial || mx < less - 6 || mx > more + size + 6) return false;
+    set(dial.what, mx < bars - 4 ? level(dial.what) - 1 : mx > more - 3 ? level(dial.what) + 1 : Math.floor((mx - bars) / gap) + 1);
+    return true;
+  };
+  const draw = () => { for (const { what, lit } of dials) lit.forEach((b, k) => b.setFillStyle(k >= level(what) ? 0x2a3137 : isMuted() ? 0x5c676b : INK.gold)); };
+  draw();
+  return {
+    clear: true,
+    update() {
+      const { menu } = controls;
+      if (menu.some(k => k === 'back' || k === 'pause') || (touch && beside(x, y, w, h))) { leave(); return; }
+      if (menu.includes('click') && tapped()) controls.menu = menu.filter(k => k !== 'click');
+      draw();
+      list.update(); // last, because it may close this screen
+    },
     destroy() { page.destroy(); },
   };
 }
@@ -92,6 +148,7 @@ export function resultsScreen(s: GameScene): Screen {
   // The choices only come once the player has stopped pressing buttons, or the last swings of the fight would choose for them.
   let list: List | null = null, wait = 900;
   return {
+    tune: 'end',
     update(ms) {
       if (!list) {
         if (controls.menu.some(k => k === 'ok' || k === 'click')) wait = Math.max(wait, 500);

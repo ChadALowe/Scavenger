@@ -54,10 +54,10 @@ export function workbench(s: GameScene): Screen {
   };
   const buy = () => {
     const u = UPGRADES[at], cost = priceOf(u, s.save.upgrades);
-    if (cost === null || cost > s.save.scrap) { sfx.no(); return; }
+    if (cost === null || cost > s.save.scrap) { sfx('no'); return; }
     s.buy(u.id, cost);
     flash = 480;
-    sfx.buy();
+    sfx('build');
   };
   draw();
   return {
@@ -77,7 +77,7 @@ export function workbench(s: GameScene): Screen {
           if (on(build)) buy(); else if (on(leave) || out) { s.close(); return; }
         }
       }
-      if (at !== before) sfx.pick();
+      if (at !== before) sfx('pick');
       draw();
     },
     destroy() { page.destroy(); },
