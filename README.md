@@ -1,6 +1,8 @@
 # Scavenger
 
-A side-scrolling action game for the browser. Six areas in one long level, four kinds of enemies, a boss, and ten upgrades to build from the scrap you find.
+A side-scrolling action game for the browser. A machine has taken the pump that keeps the last dry metro station dry, and you go up through the drowned city to get it back.
+
+Six areas in one long level, seven kinds of enemies, a boss, ten upgrades to build from the scrap you find, three weapons hidden in secret rooms, and ten notes that tell what happened here.
 
     npm install
     npm run dev      # play at http://localhost:5188
@@ -14,12 +16,14 @@ A side-scrolling action game for the browser. Six areas in one long level, four 
 | Blade (press 3 times) | J, X, left click | X |
 | Gun | K, C, right click | Y, right trigger |
 | Dodge | L, Shift | B, right bumper |
-| Workbench, field kit | E, Enter | D-pad up |
+| Change weapons, once you have found some | Q, mouse wheel | Left bumper |
+| Throw a firebomb, once you have found them | G, middle click | Left trigger |
+| Workbench, field kit, read a note | E, Enter | D-pad up |
 | Pause menu | Esc, P | Start |
 
-On phones and tablets there are on-screen controls: a stick that comes to the left thumb, and buttons for the right one. A button for the workbench or the field kit shows up when it is of use.
+On phones and tablets there are on-screen controls: a stick that comes to the left thumb, and buttons for the right one. A button for the workbench, a note or the field kit shows up when it is of use, and two small ones for the weapons once you have found them.
 
-M mute, F full screen. The pause menu also lists the moves you have built, and it opens by itself when another window comes to the front.
+M mute, F full screen. The pause menu also lists the moves you have built and the notes you have read, and it opens by itself when another window comes to the front.
 
 Camps save the game in the browser (`localStorage`). "New game" in the pause menu starts over.
 
@@ -36,14 +40,16 @@ Camps save the game in the browser (`localStorage`). "New game" in the pause men
 - `src/areas/`: one file per area, with its layout, enemies, secrets and look. `area.ts` explains the format, and `src/level.ts` puts the areas in order
 - `src/upgrades.ts`: names, prices and texts of the upgrades. What they do is in `src/player.ts`: search for `has('`
 - `src/tuning.ts`: movement and combat numbers. With `npm run dev`, T opens sliders for them in the running game
-- `src/enemies.ts`: enemy and boss behaviour
+- `src/weapons.ts`: numbers and texts of the hidden weapons
+- `src/enemies.ts`: enemy and boss behaviour. `src/hazards.ts`: spore clouds and fire
+- `src/story.ts`: every word of the story: the pictures at the start and the end, the notes and the radio. Where notes lie and where the radio speaks is in the area files. `src/tale.ts` shows the pictures, `src/radio.ts` the messages, `src/cards.ts` the notes and the weapons found
 - `src/world.ts`: lifts, crumbling floors, steam, crates and everything else in the level that changes
 - `src/touch.ts`, `src/view.ts`: the on-screen controls, and the size of the picture. The rest of the phone setup is in `src/main.ts`, `index.html` and `public/manifest.webmanifest`
 - `src/shop.ts`, `src/screens.ts`, `src/hud.ts`: workbench, menus, and what is drawn over the game
 
 ## Testing
 
-- `node tools/check-level.mjs`: works out every place the hero can reach, and reports camps, scrap or secrets out of reach and spots nobody can get out of. Run it after every change to a layout. `--route` lists the fastest way through
+- `node tools/check-level.mjs`: works out every place the hero can reach, and reports camps, scrap, weapons, notes, radio messages or secrets out of reach and spots nobody can get out of. Run it after every change to a layout. `--route` lists the fastest way through
 - `node tools/play.mjs "pt.playthrough(1)"`: an automated player plays the whole game and reports times, hits, deaths and purchases. Needs `npm run dev`
 - `node tools/play.mjs "await map('street', 'street.png')"`: a whole area as one picture. More examples are at the top of the file
 
@@ -51,8 +57,10 @@ Camps save the game in the browser (`localStorage`). "New game" in the pause men
 
 The Aseprite files in `art/` are the originals. Edit them by hand, then run `art/build.sh` in Git Bash to export what changed.
 
-- `hero`: animations with a layer per body part
-- `hound`, `scavenger`, `brute`, `magpie`, `boss`, `shots` and `fx`: enemies, projectiles and explosions. Glowing orange always means an attack is coming
+- `hero`: animations with a layer per body part. `hero-hammer` is the same with the hammer in hand
+- `hound`, `scavenger`, `brute`, `magpie`, `warden`, `crawler`, `spitter`, `boss`, `shots`, `spores`, `thrown`, `fire` and `fx`: enemies, projectiles, fire and explosions. Glowing orange always means an attack is coming
+- `marks`: notes, graffiti and the radio
+- `tale-1` to `tale-9`: the pictures of the story. Each has a second layer in front, such as `tale-1f`, and `tale-8l` holds the windows that light up
 - `metro-*`, `street-*`, `hotel-*`, `line-*`, `glass-*`: tiles, backdrops and props of each area. The scrapyard uses the street's
 - `kit` and `ui`: crates, lifts and other parts every area shares, and the icons, menus and fonts
 - `touch` and `icon`: the on-screen controls, and the icon on a phone's home screen
