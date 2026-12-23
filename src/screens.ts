@@ -88,7 +88,7 @@ export function resultsScreen(s: GameScene): Screen {
   page.text(VIEW.w / 2, y + 42, 'The pump is home, and Line 4 is dry.').setOrigin(0.5, 0);
   const rows = [['Time', clockText(s.save.ms)], ['Deaths', String(s.save.deaths)], ['Scrap finds', `${found.got} of ${found.all}`], ['Secrets', `${found.secrets} of ${found.allSecrets}`], ['Notes', `${found.notes} of ${found.allNotes}`]];
   rows.forEach(([a, b], i) => { page.text(x + 70, y + 68 + i * 18, a, INK.dim); page.text(x + w - 70, y + 68 + i * 18, b, INK.gold).setOrigin(1, 0); });
-  if (found.notes < found.allNotes) page.text(VIEW.w / 2, y + 161, `Read all ${found.allNotes} notes to see who comes across the bay`, INK.dim).setOrigin(0.5, 0);
+  if (found.notes < found.allNotes) page.text(VIEW.w / 2, y + 161, `Read all ${found.allNotes} notes in one game to see who comes across the bay`, INK.dim).setOrigin(0.5, 0);
   // The choices only come once the player has stopped pressing buttons, or the last swings of the fight would choose for them.
   let list: List | null = null, wait = 900;
   return {

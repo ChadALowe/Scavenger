@@ -9,7 +9,7 @@ export const HAMMER: Swing[] = [
   { windup: 220, active: 90, recover: 320, damage: 10, reach: 66, height: 96, lunge: 80, knock: 240, stop: 150, heavy: true },
 ];
 /** The shotgun, per barrel. It fires both when there are shells for both. */
-export const SCATTER = { pellets: 4, spread: 0.2, speed: 740, life: 250, damage: 1, knock: 190, cooldown: 620, kick: 95 };
+export const SCATTER = { pellets: 4, spread: 0.2, speed: 740, life: 285, damage: 1, knock: 190, cooldown: 620, kick: 95 };
 /** Firebombs: how many fit in the coat, the throw, and the blow when one bursts. The fire itself is in hazards.ts. */
 export const BOMBS = { most: 3, vx: 290, vy: -250, g: 880, damage: 4, reach: 42 };
 

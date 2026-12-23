@@ -7,7 +7,7 @@ export interface Slide { picture: number; text: string; /** The name of the game
 export const PROLOGUE: Slide[] = [
   { picture: 1, title: true, text: 'Eleven years ago the sea came into the city, and stayed.' },
   { picture: 2, text: 'The ships left. One machine was told to save what was left:\n"Bring back everything of value."' },
-  { picture: 3, text: 'Nobody ever told it to stop. It takes doors, lamps and stoves.\nSo people live in the dark, and keep quiet.' },
+  { picture: 3, text: 'It has never stopped. It takes doors, lamps and stoves.\nSo people live in the dark, and keep quiet.' },
   { picture: 4, text: 'Last night it took the pump from Line 4. In three days the station will be under water.\nYou are the one who finds things for this camp. So you are the one who goes.' },
 ];
 export const EPILOGUE: Slide[] = [
@@ -27,7 +27,7 @@ export const CALLS = {
   roofs: ['That is the high line, over there. We used to complain\nwhen the evening train was two minutes late.'],
   line: ['I took this line to work every morning. My desk\nwas in the signal box, at the junction.'],
   desk: ['This is it. My desk is behind that window.\nRead what is on it before you think well of me.'],
-  order: ['I should have told you at once. The order was mine.\n"Bring back everything of value." It sounded so clear.', 'I tried to call it back. But by then it had brought in\nthe radio mast, and that was all it ever listened to.'],
+  order: ['I should have told you at once. The order was mine.\n"Bring back everything of value." It sounded so clear.', 'I told it to stop, and it would not. Then it brought in\nthe radio mast, and that was all it ever listened to.'],
   late: ['There it goes, home for the night.\nEleven years, and it has never once been late.'],
   yard: ['It keeps everything in there, sorted and clean.\nIt is still waiting for somebody to come and sign for it.'],
   nine: ['Nine, this is Ada! Stand down! Nine!', 'It cannot hear me. I am sorry. It is up to you.'],

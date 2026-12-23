@@ -14,7 +14,7 @@ import { T, toggleTuningPanel } from './tuning';
 import { sfx, toggleMute } from './sfx';
 import { POCKET, UPRIGHT, VIEW } from './view';
 import { Campfire, addSprite, loadArt, setPose, type Pose, type Sheet } from './art';
-import { SAVE_KEY, fresh, loadSave, writeSave, type Save } from './save';
+import { SAVE_KEY, fresh, handOver, loadSave, writeSave, type Save } from './save';
 import { statsFor, type Stats } from './upgrades';
 import { Hud } from './hud';
 import { CAN_FILL, clockText, fullScreen, pauseScreen, resultsScreen, startScreen, type Screen } from './screens';
@@ -36,10 +36,13 @@ export interface Shot {
   struck?: Set<Enemy>;
   /** Height of the part that hits, measured from its top, when that is more than what is drawn. */
   tall?: number;
+  /** For what the hero fires: the end of the barrel. It starts further back, to hit an enemy the hero stands in. From here on it is drawn, and hits the scenery. */
+  muzzle?: number;
   /** Canisters: ms left before it goes off, once it has landed, and what it lies on. */
   fuse?: number; on?: Ledge | null;
 }
 const FUSE = 650, BLAST = 45; // ms, px
+const inBarrel = (p: Shot) => p.muzzle !== undefined && (p.muzzle - p.x) * p.vx > 0;
 interface Foe { id: string; kind: Kind; x: number; y: number; from: number; to: number } // px
 interface LiveFight { id: string; room: Rect; gates: Box[]; waves: Foe[][]; state: 'waiting' | 'on' | 'done'; wave: number; foes: Enemy[]; rest: number }
 interface Corpse { img: Phaser.GameObjects.Image; x: number; y: number; vy: number; facing: number; t: number; ms: number }
@@ -106,6 +109,7 @@ export class GameScene extends Phaser.Scene {
   private unsaved = 0;
   private stale = false;   // another tab has saved since: this one must not overwrite that
   private missing = false; // a file did not arrive
+  private left = false;    // another window is in front
   private area = '';
   private shaking = { amount: 0, left: 0, total: 1 };
   private cam = { x: 0, y: 0 };
@@ -145,8 +149,10 @@ export class GameScene extends Phaser.Scene {
     this.hud = new Hud(this);
     this.radio = new Radio(this);
     this.touch = new Touch(this);
+    const given = handOver(this.save);
     this.begin();
-    if (this.save.ms > 5000) this.hud.title('Welcome back', `${clockText(this.save.ms)} played.${controls.say(' Esc opens the menu.', ' Start opens the menu.', '')}`);
+    if (given) this.hud.title('Welcome back', `You now have a pipe hammer and a shotgun. ${controls.say('Q changes', 'The left bumper changes', 'The small button beside Attack changes')} weapons.`);
+    else if (this.save.ms > 5000) this.hud.title('Welcome back', `${clockText(this.save.ms)} played.${controls.say(' Esc opens the menu.', ' Start opens the menu.', '')}`);
     if (POCKET) { this.born = 1000; this.follow(0); this.show(startScreen); } // with the level behind it, not a black screen
     else if (this.isNew) this.prologue();
 
@@ -162,7 +168,8 @@ export class GameScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', back);
     // Nobody is playing while another window or app is in front.
     const pause = () => { if (this.playing) this.show(pauseScreen); };
-    addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) pause(); }, 100));
+    addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) { this.left = true; pause(); } }, 100));
+    for (const sign of ['focus', 'pointerdown', 'keydown']) addEventListener(sign, () => { this.left = false; }, true);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') return; pause(); if (this.unsaved) this.store(); }); // phones may never come back
     if (!POCKET) return;
     // Nor while a phone is held upright, or right after its full screen has ended.
@@ -175,6 +182,8 @@ export class GameScene extends Phaser.Scene {
   get isNew() { return !this.save.ms; }
   prologue() { this.show(tale(PROLOGUE, s => s.close())); }
   private get playing() { return !this.screen && this.deadFor < 0 && !this.won; }
+  /** Nobody is looking: another window is in front, or the phone is held upright. */
+  get away() { return this.left || (POCKET && UPRIGHT.matches); }
 
   /** Open a menu, or close it. */
   show(make: (s: GameScene) => Screen) { this.close(); this.maker = make; this.thumbs = controls.by === 'touch'; this.screen = make(this); }
@@ -467,7 +476,7 @@ export class GameScene extends Phaser.Scene {
     const note = p.grounded && !this.bench ? NOTES.find(n => Math.abs(n.x - p.cx) < 26 && n.y > p.body.y - 20 && n.y < p.body.feet + 8) : undefined;
     this.note = note ? { id: note.id, x: note.x, y: p.body.feet } : null;
     if (note && controls.take('use', 200)) { this.take(`note:${note.id}`); this.show(noteCard([note.id])); return; }
-    for (const c of VOICES) if (hits(r, c.rect)) this.call(c.id);
+    for (const c of VOICES) if (hits(r, c.rect) && (c.id !== 'late' || this.omen)) this.call(c.id); // `late` is about the machine walking by
     const area = areaAt(p.cx / TILE);
     if (area.id !== this.area) {
       const first = !this.area;
@@ -486,8 +495,8 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** The radio speaks up, once. */
-  private call(id: Call) { if (this.take(`radio:${id}`)) this.radio.say(CALLS[id]); }
+  /** The radio speaks up, once. If the hero falls before it has finished, it says so again. */
+  private call(id: Call) { if (!this.taken.has(`radio:${id}`)) this.radio.say(id, CALLS[id], () => this.take(`radio:${id}`)); }
 
   private runFights(dt: number) {
     for (const f of this.fights) {
@@ -532,9 +541,10 @@ export class GameScene extends Phaser.Scene {
         if (this.solidAt(p.x, p.y)) { p.life = 0; this.burst(p.x, p.y, 12, 0xc8f0dc, 200); }
         continue;
       }
-      if (p.friendly && this.strike(r, Math.sign(p.vx))) { p.life = 0; continue; }
+      const inside = inBarrel(p);
+      if (p.friendly && !inside && this.strike(r, Math.sign(p.vx))) { p.life = 0; continue; }
       if (p.kind === 'spore' && !p.friendly && this.sow(p, r, s)) { p.life = 0; continue; }
-      if (this.solidAt(p.x, p.y)) { p.life = 0; this.burst(p.x, p.y, 4, 0x9aa0a6, 90); continue; }
+      if (!inside && this.solidAt(p.x, p.y)) { p.life = 0; this.burst(p.x, p.y, 4, 0x9aa0a6, 90); continue; }
       if (p.friendly) {
         const e = this.enemies.find(e => !e.dead && hits(r, e.rect));
         if (e) { p.life = 0; e.takeHit(p.damage, Math.sign(p.vx), p.kind === 'pellet' ? SCATTER.knock : 60, false); this.freeze(25); }
@@ -676,6 +686,7 @@ export class GameScene extends Phaser.Scene {
     let img = this.shotSprites.get(p);
     if (!img) this.shotSprites.set(p, img = addSprite(this, sheet, pose, 2.6));
     setPose(img, pose, p.x, p.y, p.vx < 0 ? -1 : 1);
+    img.setVisible(!inBarrel(p));
     img.setTint(friendly && (kind === 'wave' || kind === 'spore') ? 0x9fe8d8 : 0xffffff);
     img.setRotation(['slug', 'returned', 'pellet'].includes(pose[0]) ? Math.atan2(p.vy, p.vx) + (p.vx < 0 ? Math.PI : 0) : 0);
   }

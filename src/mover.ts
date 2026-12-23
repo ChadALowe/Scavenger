@@ -55,7 +55,7 @@ export class Mover {
 
   protected timers(dt: number) {
     this.t += dt;
-    this.dodgeCd -= dt; this.wallLock -= dt;
+    this.dodgeCd -= dt; this.wallLock -= dt; this.wallCoyote -= dt;
     this.coyote = this.grounded ? T.coyote : this.coyote - dt;
     this.sliding = false;
     if (this.grounded) {
@@ -86,8 +86,7 @@ export class Mover {
     if (this.pad.held.down && b.ledge) b.drop = 200;
 
     const side = this.grounded ? 0 : this.wall();
-    this.wallCoyote = side ? T.coyote : this.wallCoyote - dt;
-    if (side) this.wallSide = side;
+    if (side) { this.wallCoyote = T.coyote; this.wallSide = side; }
     this.sliding = !!side && axis === side && b.vy > 0;
     this.tryJump();
   }
@@ -121,8 +120,8 @@ export class Mover {
     return true;
   }
 
-  protected tryDodge() {
-    if (this.dodgeCd > 0 || (!this.grounded && this.dodgesLeft <= 0) || !this.pad.take('dodge', 130)) return false;
+  protected tryDodge(early = 130) {
+    if (this.dodgeCd > 0 || (!this.grounded && this.dodgesLeft <= 0) || !this.pad.take('dodge', early)) return false;
     if (this.pad.axis) this.facing = this.pad.axis;
     if (!this.grounded) this.dodgesLeft--;
     this.unlock();

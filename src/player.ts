@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { GameScene } from './scene';
+import type { GameScene, Shot } from './scene';
 import { controls } from './controls';
 import { COMBO, T, type Swing } from './tuning';
 import { BOMBS, HAMMER, SCATTER, type Gear } from './weapons';
@@ -41,6 +41,8 @@ export class Player extends Mover {
   private readonly sprite: Phaser.GameObjects.Image;
   private readonly ghosts: Phaser.GameObjects.Image[];
   private wasGrounded = true;
+  private stood = 0;     // ms on the ground without a break
+  private late = 0;      // ms the hero was busy until just now: what was pressed since then still counts
   private fallSpeed = 0;
   private safe: { x: number; y: number };
 
@@ -112,6 +114,7 @@ export class Player extends Mover {
         this.safe = { x: this.cx, y: this.cy };
     }
     this.wasGrounded = ground;
+    this.stood = ground ? this.stood + dt : 0;
     this.fallSpeed = v.vy;
 
     if (this.state !== 'dead' && (this.scene.world.drowns(this.rect) || this.scene.world.spiked(this.rect))) {
@@ -125,7 +128,8 @@ export class Player extends Mover {
       return;
     }
 
-    switch (this.state) {
+    const { state, t } = this;
+    switch (state) {
       case 'move': this.move(dt); this.start(); break;
       case 'attack': this.attack(dt); break;
       case 'dodge':
@@ -136,6 +140,7 @@ export class Player extends Mover {
       case 'mend':
         v.vx = approach(v.vx, 0, 1400 * dt / 1000);
         if (this.t < MEND) break;
+        controls.take('use', MEND); // a nervous second tap does not cost another one
         this.kits--; this.hp = Math.min(this.scene.stats.maxHp, this.hp + 2); this.pale = 0;
         this.scene.burst(this.cx, this.cy, 10, 0x72c2b0, 110);
         sfx.camp();
@@ -143,10 +148,11 @@ export class Player extends Mover {
         break;
       case 'hurt':
         if (ground) v.vx = approach(v.vx, 0, 500 * dt / 1000);
-        if (this.t > 240) { this.set('move'); this.tryJump(240); }
+        if (this.t > 240) { this.set('move'); this.tryJump(t + dt); }
         break;
       case 'dead': v.vx = approach(v.vx, 0, 400 * dt / 1000); break;
     }
+    if (state !== 'move' && (this.state as State) === 'move') this.late = t + 2 * dt;
     this.charge(dt);
     if (this.state !== 'dodge' && this.state !== 'plunge') this.fall(dt);
   }
@@ -169,7 +175,10 @@ export class Player extends Mover {
   private act(tag: string, ms: number) { this.gesture = { tag, ms, t: 0 }; }
 
   private start() {
-    if (this.tryDodge()) return;
+    /** Buttons pressed in the middle of a swing, a dodge or a stumble are not lost, up to `most` ms. */
+    const { late } = this, since = (window: number, most = 700) => Math.max(window, Math.min(most, late));
+    this.late = 0;
+    if (this.tryDodge(since(130, 300)) || this.gear()) return;
     if (this.has('plunge') && !this.plunged && !this.grounded && controls.held.down && controls.take('attack', 150)) {
       this.plunged = true;
       this.struck.clear(); this.chipped = false;
@@ -178,12 +187,25 @@ export class Player extends Mover {
       sfx.swing();
       return;
     }
-    if (controls.take('attack', 150)) { this.startSwing(this.primed > 0 ? this.swings.length - 1 : 0); return; }
-    if (this.kits > 0 && this.grounded && !this.scene.bench && !this.scene.note && this.hp < this.scene.stats.maxHp && controls.take('use', 150)) { this.set('mend'); sfx.mend(); return; }
-    if ((this.scene.owns('hammer') || this.scene.owns('shotgun')) && controls.take('swap', 150)) this.arm(!this.scene.save.heavy);
-    if (this.shotCd > 0) return;
-    if (this.pockets && controls.take('bomb', 150)) this.toss();
-    else if (controls.take('shoot', 120)) this.shoot();
+    if (controls.take('attack', since(150, 300))) { this.startSwing(this.primed > 0 ? this.swings.length - 1 : 0); return; }
+    if (this.kits > 0 && this.grounded && !this.scene.bench && !this.scene.note && this.hp < this.scene.stats.maxHp && controls.take('use', since(150))) { this.set('mend'); sfx.mend(); return; }
+    if (this.shotCd <= 0 && controls.take('shoot', since(this.shotgun ? 300 : 120))) this.shoot();
+  }
+
+  /** Change weapons or throw a firebomb, if asked to. These two go before the next swing, or they would never get their turn while Attack is held. */
+  private gear() {
+    if ((this.scene.owns('hammer') || this.scene.owns('shotgun')) && controls.take('swap', 700)) { this.arm(!this.scene.save.heavy); return true; }
+    if (!this.pockets) return false;
+    if (this.gesture.tag === 'throw' && this.gesture.t < this.gesture.ms) controls.take('bomb', 700); // a nervous second tap does not cost another one
+    if (this.shotCd > 0 || !controls.take('bomb', 700)) return false;
+    this.set('move');
+    this.toss();
+    return true;
+  }
+
+  /** Something leaves the barrel, `ahead` px in front of the hero. It starts further back, or it would miss an enemy the hero stands in. */
+  private discharge(ahead: number, shot: Omit<Shot, 'x' | 'g' | 'friendly' | 'muzzle'>) {
+    this.scene.fire({ ...shot, x: this.cx - this.facing * 8, g: 0, friendly: true, muzzle: this.cx + this.facing * ahead });
   }
 
   private shoot() {
@@ -193,9 +215,9 @@ export class Player extends Mover {
     this.ammo--; this.spent = 1;
     this.act('shoot', 170);
     this.body.vx -= this.facing * 70;
-    this.scene.fire({
-      x: this.cx + this.facing * 24, y: this.cy - 8, w: 12, h: 4, tall: 20, // low enough for hounds and crates
-      vx: this.facing * T.shotSpeed, vy: 0, g: 0, friendly: true, damage: T.shotDamage, life: 700, kind: 'bullet',
+    this.discharge(24, {
+      y: this.cy - 8, w: 12, h: 4, tall: 20, // low enough for hounds and crates
+      vx: this.facing * T.shotSpeed, vy: 0, damage: T.shotDamage, life: 760, kind: 'bullet',
     });
     this.scene.shake(1.5, 60);
     sfx.shoot();
@@ -210,9 +232,9 @@ export class Player extends Mover {
     this.body.vx -= this.facing * SCATTER.kick * barrels;
     for (let i = 0; i < n; i++) {
       const a = SCATTER.spread * (2 * i / (n - 1) - 1), speed = SCATTER.speed * (1 - (i * 5 % n) / n * 0.18); // so that they do not fly in one line
-      this.scene.fire({
-        x: this.cx + this.facing * 22, y: this.cy - 2, w: 6, h: 4, tall: 10, vx: this.facing * Math.cos(a) * speed, vy: Math.sin(a) * speed, g: 0,
-        friendly: true, damage: SCATTER.damage, life: SCATTER.life, kind: 'pellet',
+      this.discharge(22, {
+        y: this.cy - 2, w: 6, h: 4, tall: 10, vx: this.facing * Math.cos(a) * speed, vy: Math.sin(a) * speed,
+        damage: SCATTER.damage, life: SCATTER.life, kind: 'pellet',
       });
     }
     this.scene.shake(1 + barrels * 1.5, 130);
@@ -248,10 +270,7 @@ export class Player extends Mover {
     this.ammo -= cost;
     this.shotCd = T.shotCooldown * 1.5; this.act(this.shotgun ? 'shoot2' : 'shoot', this.shotgun ? 320 : 170);
     this.body.vx -= this.facing * 240;
-    this.scene.fire({
-      x: this.cx + this.facing * 26, y: this.cy - 6, w: 22, h: 10, tall: 26,
-      vx: this.facing * 760, vy: 0, g: 0, friendly: true, damage: 8, life: 640, kind: 'breach', struck: new Set(),
-    });
+    this.discharge(26, { y: this.cy - 6, w: 22, h: 10, tall: 26, vx: this.facing * 760, vy: 0, damage: 8, life: 685, kind: 'breach', struck: new Set() });
     this.scene.shake(5, 140);
     sfx.breach();
   }
@@ -328,8 +347,8 @@ export class Player extends Mover {
     const recovering = this.t >= s.windup + s.active;
     // Dodge always gets you out. Jump and the next swing only work once the blade has passed.
     if ((this.t < s.windup || recovering) && this.tryDodge()) return;
-    if (!recovering) return;
-    if (this.coyote > 0 && this.tryJump(this.t)) { this.set('move'); return; }
+    if (!recovering || this.gear()) return;
+    if (this.coyote > 0 && this.tryJump(Math.min(this.t, this.stood))) { this.set('move'); return; } // but not one pressed in the air, long ago
     if (!this.last && this.t > s.windup + s.active + 50 && controls.take('attack', 260)) {
       this.startSwing(this.combo + 1);
       return;

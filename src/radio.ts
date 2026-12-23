@@ -15,7 +15,7 @@ export class Radio {
   private readonly set: Phaser.GameObjects.Image;
   private readonly wave: Phaser.GameObjects.Image;
   private readonly text: Phaser.GameObjects.BitmapText;
-  private waiting: string[] = [];
+  private waiting: { id: string; text: string; heard?: () => void }[] = [];
   private t = 0;
   constructor(s: GameScene) {
     this.box = s.add.nineslice(0, Y, 'ui', 'panel', W, H, 10, 10, 10, 10).setOrigin(0).setScrollFactor(0).setDepth(10.6);
@@ -23,10 +23,11 @@ export class Radio {
     this.wave = addProp(s, 'waves0', 0, Y + H - 5).setScrollFactor(0).setDepth(10.9);
     this.text = pinned(s, 0, Y + 10, '', 'text', INK.bright, 10.7).setLeftAlign();
   }
-  /** Say something, after whatever is being said. */
-  say(texts: string[]) {
+  /** Say something, after whatever is being said. `heard` when it has been said to the end. */
+  say(id: string, texts: string[], heard: () => void) {
+    if (this.waiting.some(w => w.id === id)) return; // it is just doing so
     if (!this.waiting.length) this.t = -260; // it crackles first
-    this.waiting.push(...texts);
+    this.waiting.push(...texts.map((text, i) => ({ id, text, heard: i === texts.length - 1 ? heard : undefined })));
     sfx.radio();
   }
   stop() { this.waiting = []; }
@@ -34,13 +35,13 @@ export class Radio {
   hide() { for (const p of this.parts) p.setVisible(false); }
 
   draw(ms: number) {
-    const [text] = this.waiting;
-    if (text === undefined) { this.hide(); return; }
+    if (!this.waiting.length) { this.hide(); return; }
+    const { text } = this.waiting[0];
     const before = Math.floor(this.t / LETTER), all = text.length;
     this.t += ms;
     const n = Math.min(all, Math.max(0, Math.floor(this.t / LETTER))), end = all * LETTER + stay(text), talks = n < all;
     if (talks && n !== before && n % 3 === 0) sfx.voice();
-    if (this.t > end) { this.waiting.shift(); this.t = 0; if (this.waiting.length) sfx.voice(); }
+    if (this.t > end) { this.waiting.shift()!.heard?.(); this.t = 0; if (this.waiting.length) sfx.voice(); }
     // It comes down from the top edge, and goes back up at the end.
     const x = Math.round((VIEW.w - W) / 2), last = this.waiting.length <= 1, slide = Math.round(12 * Math.max(0, -this.t / 260, last ? 1 - (end - this.t) / 200 : 0) / 3) * 3;
     const frame = Math.floor(this.t / 110);

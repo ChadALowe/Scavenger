@@ -40,6 +40,7 @@ export class Hud {
   fade = 0;
   /** How much of a heading is showing, 0 to 1. Hints in the level step back for it. */
   heading = 0;
+  private hold = 0; // ms it stays
 
   constructor(private s: GameScene) {
     this.g = s.add.graphics().setDepth(10.5).setScrollFactor(0);
@@ -94,6 +95,7 @@ export class Hud {
   title(main: string, sub = '') {
     const { card } = this;
     card.main.setText(main.toUpperCase()); card.sub.setText(sub); card.t = 0;
+    this.hold = CARD.hold + Math.max(0, sub.length - 12) * 40; // time to read it
     this.rules();
   }
 
@@ -135,7 +137,7 @@ export class Hud {
     // Heading
     const { card } = this;
     card.t = dead ? Infinity : card.t + dt;
-    const a = this.heading = clamp(Math.min(card.t / CARD.in, (CARD.in + CARD.hold + CARD.out - card.t) / CARD.out), 0, 1);
+    const a = this.heading = clamp(Math.min(card.t / CARD.in, (CARD.in + this.hold + CARD.out - card.t) / CARD.out), 0, 1);
     for (const o of [card.main, card.sub, ...card.rules]) o.setAlpha(Math.round(a * 5) / 5).setVisible(a > 0);
 
     // Boss
