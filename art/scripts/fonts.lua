@@ -1,6 +1,6 @@
 -- Draws the two pixel fonts: "text" for reading and "title" (stencil capitals) for signs and headings.
 -- Each letter is a slice named after its character, so letters can be redrawn by hand; the game reads their widths from the slices.
--- pieces: font-text font-title
+-- pieces: font-text font-title font-ink
 local ROOT, ONLY = app.params.root, app.params.only
 local L = dofile(ROOT .. "/art/scripts/lib.lua")
 local WHITE = app.pixelColor.rgba(255, 255, 255, 255) -- coloured by the game
@@ -66,7 +66,7 @@ local TITLE = {
   ["'"]="##/##/.#", ["."]="/////////##/##", ["-"]="/////####/####", ["!"]="##/##/##/##/##/##/##//##/##", ["?"]=".##.##./###.###/##...##/.....##/....##./...##../...##..//...##../...##..", [":"]="///##/##////##/##",
 }
 local ORDER = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:!?'\"()+-/%&="
-local function font(name, glyphs, rows)
+local function font(name, glyphs, rows, bare)
   local keys = {}
   for ch in ORDER:gmatch(".") do if glyphs[ch] then keys[#keys+1] = ch end end
   for _, k in ipairs{"x-", "->", "<-"} do if glyphs[k] then keys[#keys+1] = k end end
@@ -82,14 +82,15 @@ local function font(name, glyphs, rows)
     x = x + w + 4
   end
   local ink = img:clone()
-  for v = 0, img.height - 1 do for u = 0, W - 1 do
+  if not bare then for v = 0, img.height - 1 do for u = 0, W - 1 do
     if not L.solid(img, u, v) then
       local near = false
       for j = -1, 1 do for i = -1, 1 do near = near or L.solid(img, u + i, v + j) end end
       if near then ink:drawPixel(u, v, L.INK) end
     end
-  end end
+  end end end
   L.save(ROOT, "font-" .. name, {{"letters", ink}}, W, y + line, slices)
 end
 if not ONLY or ONLY == "font-text" then font("text", TEXT, 9) end
 if not ONLY or ONLY == "font-title" then font("title", TITLE, 11) end
+if not ONLY or ONLY == "font-ink" then font("ink", TEXT, 9, true) end -- without an outline, for writing on paper

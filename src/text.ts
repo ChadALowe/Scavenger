@@ -1,9 +1,10 @@
 // Text in the game's own pixel fonts. Letters are slices of art/font-*.aseprite, named after their characters.
 import type Phaser from 'phaser';
 
-export type Font = 'text' | 'title';
+/** `ink` is `text` without an outline, for writing on paper. */
+export type Font = 'text' | 'title' | 'ink';
 /** Gap between letters, width of a space and line height, in px. */
-const SET = { text: { gap: 1, space: 3, line: 12 }, title: { gap: 3, space: 7, line: 20 } };
+const SET = { text: { gap: 1, space: 3, line: 12 }, ink: { gap: 1, space: 3, line: 12 }, title: { gap: 3, space: 7, line: 20 } };
 const NAMED: Record<string, string> = { 'x-': '×', '->': '→', '<-': '←' };
 export const INK = { plain: 0xc3cdc9, bright: 0xf2f5e8, dim: 0x8b989d, gold: 0xffe3a0, good: 0x72c2b0, bad: 0xc8564c };
 const url = (f: string) => `${import.meta.env.BASE_URL}art/${f}`;

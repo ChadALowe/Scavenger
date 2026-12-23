@@ -15,6 +15,7 @@ export class Fixtures {
   private readonly jets: { nozzle: Img; plume: Phaser.GameObjects.Image }[] = [];
   private readonly crates: Img[];
   private readonly loot: Img[];
+  private readonly gear: { img: Img; glint: Img }[];
   private readonly cracks: Img[][];
   private shutters: { img: Img; to: number; t: number; opening: boolean }[] = [];
 
@@ -53,6 +54,7 @@ export class Fixtures {
     }
     this.crates = world.crates.map((c, i) => { const looks = areaOf(c.x).look.crates ?? ['cache0', 'cache1']; return add(addProp(s, looks[i % looks.length], c.x, c.y).setOrigin(0.5, 1).setDepth(1.5)); });
     this.loot = world.loot.map(l => add(addProp(s, l.amount >= 20 ? 'strongbox' : l.amount >= 5 ? 'bundle' : 'bit0', l.x, l.y).setOrigin(0.5, 1).setDepth(1.55)));
+    this.gear = world.gear.map(g => ({ img: add(addProp(s, `gear-${g.id}`, g.x, g.y + 1).setOrigin(0.5, 1).setDepth(1.54)), glint: add(addProp(s, 'glint0', g.x, g.y - 20).setDepth(1.56)) }));
     this.cracks = world.cracked.map(c => {
       const out: Img[] = [];
       for (let y = 0; y < c.box[3]; y++) for (let x = 0; x < c.box[2]; x++) out.push(add(addProp(s, `crack0${'abc'[(x * 2 + y) % 3]}`, (c.box[0] + x) * TILE, (c.box[1] + y) * TILE).setOrigin(0).setDepth(1.3)));
@@ -96,6 +98,11 @@ export class Fixtures {
     });
     world.crates.forEach((c, i) => this.crates[i].setVisible(!c.broken));
     world.loot.forEach((l, i) => this.loot[i].setVisible(!l.taken).setY(l.y - (l.amount >= 20 ? 0 : Math.round(2 + 2 * Math.sin(clock / 300 + i)))));
+    world.gear.forEach((g, i) => { // a sparkle that wanders over it
+      const { img, glint } = this.gear[i], n = Math.floor(clock / 640), t = clock % 640;
+      img.setVisible(!g.taken);
+      glint.setVisible(!g.taken && t < 360).setFrame(`glint${Math.min(3, Math.floor(t / 90))}`).setPosition(g.x + (n * 13) % 29 - 14, g.y - 8 - (n * 7) % 23);
+    });
     world.cracked.forEach((c, i) => { for (const img of this.cracks[i]) img.setVisible(c.hits < CRACKED_HITS).setFrame(`crack${Math.min(c.hits, 2)}${img.frame.name.slice(-1)}`); });
     for (const s of this.shutters) {
       s.t += dt;

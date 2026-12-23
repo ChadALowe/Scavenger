@@ -10,11 +10,12 @@ export interface Save {
   taken: string[];                 // crates broken, scrap picked up, walls opened, enemies already paid for
   cleared: string[];               // enemies and fights that stay beaten, because a camp was reached since
   secrets: string[];
+  heavy: boolean;                  // the heavy weapons are in hand
   deaths: number;
   ms: number;                      // time played
 }
 export const SAVE_KEY = 'scavenger-save-1';
-export const fresh = (): Save => ({ camp: '', camps: [], scrap: 0, upgrades: {}, taken: [], cleared: [], secrets: [], deaths: 0, ms: 0 });
+export const fresh = (): Save => ({ camp: '', camps: [], scrap: 0, upgrades: {}, taken: [], cleared: [], secrets: [], heavy: false, deaths: 0, ms: 0 });
 
 /** Automated tests turn this off, so they never touch a real save. */
 export const storage = { on: true };

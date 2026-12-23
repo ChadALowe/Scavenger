@@ -12,9 +12,9 @@ export class Page {
   keep<T extends Phaser.GameObjects.GameObject>(o: T) { this.parts.push(o); return o; }
   text(x: number, y: number, text: string, color = INK.plain, font: Font = 'text') { return this.keep(pinned(this.s, x, y, text, font, color, this.depth + 2)); }
   pic(name: string, x: number, y: number) { return this.keep(addProp(this.s, name, x, y).setScrollFactor(0).setDepth(this.depth + 2)); }
-  /** A plate from the "ui" sheet, stretched between its corners. */
-  plate(name: string, x: number, y: number, w: number, h: number, corner = 10) {
-    return this.keep(this.s.add.nineslice(x, y, 'ui', name, w, h, corner, corner, corner, corner).setOrigin(0).setScrollFactor(0).setDepth(this.depth + 1));
+  /** A plate from the "ui" sheet, or another one, stretched between its corners. */
+  plate(name: string, x: number, y: number, w: number, h: number, corner = 10, sheet = 'ui') {
+    return this.keep(this.s.add.nineslice(x, y, sheet, name, w, h, corner, corner, corner, corner).setOrigin(0).setScrollFactor(0).setDepth(this.depth + 1));
   }
   /** Darkens the game behind it. */
   shade(alpha: number) {

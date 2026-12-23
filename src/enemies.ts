@@ -3,7 +3,7 @@ import type { GameScene } from './scene';
 import type { Kind } from './areas/area';
 import { T } from './tuning';
 import { Body } from './body';
-import { approach, clamp, hits, type Rect } from './geom';
+import { TILE, approach, clamp, hits, type Rect } from './geom';
 import { sfx } from './sfx';
 import { addSprite, setFlash, setPose, type Pose, type Sheet } from './art';
 
@@ -27,6 +27,7 @@ export abstract class Enemy {
   protected tint = 0xffffff;
   protected deathMs = 450;
   private dropping = false;
+  private landing = 0; // the floor it drops in on
   private readonly sprite: Phaser.GameObjects.Image;
 
   constructor(
@@ -43,6 +44,12 @@ export abstract class Enemy {
   get feet() { return this.body.feet; }
   /** The floor it belongs to. */
   get base() { return this.feet; }
+  /** Out of the blade's reach: on a ceiling. */
+  get high() { return false; }
+  /** Where its health is shown. */
+  get bar() { return this.body.y - 34; }
+  /** Whether something that comes flying in this direction bounces off. */
+  guarded(_dir: number) { return false; }
   protected get toPlayer() { return this.scene.player.cx - this.cx; }
   protected set(state: string) { this.state = state; this.t = 0; }
   protected face() { this.facing = this.toPlayer < 0 ? -1 : 1; }
@@ -68,8 +75,12 @@ export abstract class Enemy {
     sfx.hit();
     if (this.hp <= 0) this.die(dir);
   }
+  /** Standing in fire: a bite every now and then. */
+  burn() { this.graze(1, 0); }
   /** Damage that armour does not stop: steam, sparks and explosions. */
   pierce(damage: number, dir: number, knock: number) { this.takeHit(damage, dir, knock, false); }
+  /** A blow with the hammer. */
+  smash(damage: number, dir: number, knock: number) { this.takeHit(damage, dir, knock, true); }
   /** Knocked by a magpie's charge that someone sent back. */
   jolt() { /* most are dead by now */ }
   /** Start a warning. Never more than two at a time, so every attack can be read. */
@@ -82,6 +93,7 @@ export abstract class Enemy {
   /** Drop in from above, for enemies that join a fight. */
   arrive() {
     const { grid } = this.scene.world, clear = () => [2, this.w - 2].every(x => !grid.solid(this.body.x + x, this.body.y - 9));
+    this.landing = this.feet;
     for (let i = 0; i < 22 && clear(); i++) this.body.y -= 8;
     this.dropping = true;
     this.face();
@@ -95,6 +107,7 @@ export abstract class Enemy {
     this.flash -= dt;
     this.stride += Math.abs(this.body.vx) * dt / 1000;
     if (this.dropping) {
+      this.body.drop = this.feet < this.landing - 16 ? 50 : 0; // past any platforms on the way
       if (this.body.down) {
         this.dropping = false;
         this.set('idle');
@@ -218,7 +231,7 @@ class Scavenger extends Enemy {
 class Brute extends Enemy {
   worth = 8;
   constructor(s: GameScene, x: number, f: number, a: number, b: number) { super(s, 'brute', x, f, 50, 78, 22, a, b); }
-  private get open() { return this.state === 'rest'; }
+  guarded(dir: number) { return this.state !== 'rest' && dir === -this.facing; }
   private get slam(): Rect { return { x: this.facing > 0 ? this.cx : this.cx - 92, y: this.feet - 70, w: 92, h: 70 }; }
   protected think(dt: number) {
     switch (this.state) {
@@ -241,7 +254,7 @@ class Brute extends Enemy {
     }
   }
   takeHit(damage: number, dir: number, knock: number, melee: boolean) {
-    if (!this.open && dir === -this.facing) {
+    if (this.guarded(dir)) {
       sfx.clank();
       this.scene.burst(this.cx + this.facing * 28, this.cy, 5, 0xffffff, 170, -dir);
       if (melee) this.scene.player.body.vx = -dir * 130; // bounce off the armour
@@ -254,6 +267,9 @@ class Brute extends Enemy {
   pierce(damage: number, dir: number, knock: number) {
     this.set('rest'); this.t = 200;
     super.takeHit(damage, dir, knock, false);
+  }
+  smash(damage: number, dir: number, knock: number) {
+    if (this.guarded(dir)) { sfx.crack(); this.pierce(damage / 2, dir, knock); } else super.takeHit(damage, dir, knock, true); // the armour takes half of it
   }
   protected pose(): Pose {
     switch (this.state) {
@@ -331,8 +347,230 @@ class Magpie extends Enemy {
   }
 }
 
+/**
+ * Walks behind a carriage door that stops everything from the front, and rams with it.
+ * The third swing or anything heavier breaks the guard. So does patience: after a ram he is out of breath, and he turns slowly.
+ */
+class Warden extends Enemy {
+  worth = 5;
+  protected deathMs = 660;
+  private behind = 0; // ms the hero has been at his back
+  constructor(s: GameScene, x: number, f: number, a: number, b: number) { super(s, 'warden', x, f, 26, 60, 12, a, b); }
+  private get open() { return ['rest', 'broken', 'turn'].includes(this.state); }
+  guarded(dir: number) { return !this.open && dir === -this.facing; }
+  private get door(): Rect { return { x: this.facing > 0 ? this.cx : this.cx - 46, y: this.body.y, w: 46, h: 56 }; }
+  protected think(dt: number) {
+    const { body } = this, to = this.toPlayer, back = to * this.facing < 0;
+    switch (this.state) {
+      case 'idle': {
+        const seen = this.sees(330, 110);
+        this.behind = seen && back ? this.behind + dt : 0;
+        if (this.behind > 360) { this.behind = 0; body.vx = 0; this.set('turn'); break; }
+        body.vx = approach(body.vx, seen && !back && Math.abs(to) > 58 ? this.facing * 64 : 0, 420 * dt / 1000);
+        if (seen && !back && Math.abs(to) < 96 && this.t > 520) this.tell('tell');
+        break;
+      }
+      case 'turn': if (this.t > 180) { this.facing = -this.facing; this.set('idle'); this.t = 250; } break;
+      case 'tell':
+        if (this.t > 440) { body.vx = this.facing * 350; this.set('bash'); sfx.dodge(); }
+        break;
+      case 'bash':
+        if (hits(this.door, this.scene.player.rect) && this.scene.player.hurt(1, this.cx)) this.scene.player.body.vx = this.facing * 330;
+        if (this.t > 240) this.set('rest');
+        break;
+      case 'rest': body.vx = approach(body.vx, 0, 1300 * dt / 1000); if (this.t > 780) this.set('idle'); break;
+      case 'broken': body.vx = approach(body.vx, 0, 420 * dt / 1000); if (this.t > 1300) this.set('idle'); break;
+    }
+  }
+  private crack(dir: number) {
+    this.set('broken');
+    this.body.vx = dir * 130;
+    this.scene.burst(this.cx - dir * 20, this.cy - 6, 12, 0xf2f5e8, 230, dir);
+    this.scene.freeze(80); this.scene.shake(4, 150);
+    this.scene.hazards.show('crash', this.cx - dir * 16, this.feet);
+    sfx.crack();
+  }
+  takeHit(damage: number, dir: number, knock: number, melee: boolean) {
+    if (!this.guarded(dir)) { super.takeHit(damage, dir, knock, melee); return; }
+    if (melee && knock > 200) { this.crack(dir); return; }
+    sfx.clank();
+    this.scene.burst(this.cx + this.facing * 24, this.cy - 4, 5, 0xffffff, 170, -dir);
+    this.body.vx += dir * 30;
+    if (melee) this.scene.player.body.vx = -dir * 150; // bounce off the door
+  }
+  protected stagger(dir: number, knock: number) {
+    this.body.vx = dir * knock * 0.5;
+    if (!this.open) { this.stun = 180; this.set('idle'); }
+  }
+  pierce(damage: number, dir: number, knock: number) {
+    if (!this.open) this.crack(dir);
+    super.takeHit(damage, dir, knock, false);
+  }
+  smash(damage: number, dir: number, knock: number) {
+    if (this.guarded(dir)) this.pierce(damage / 2, dir, knock); else super.takeHit(damage, dir, knock, true);
+  }
+  protected pose(): Pose {
+    if (this.stun > 0) return ['hurt', 1 - this.stun / 180];
+    switch (this.state) {
+      case 'tell': return ['tell', this.t / 440];
+      case 'bash': return ['bash', this.t / 240];
+      case 'rest': return ['rest', this.t / 780];
+      case 'broken': return ['broken', this.t / 1300];
+      case 'turn': return ['turn', this.t / 180];
+      default: return Math.abs(this.body.vx) > 8 ? ['walk', (this.stride / 44) % 1] : ['idle', this.loop(800)];
+    }
+  }
+}
+
+/** The underside of the ceiling over a place. */
+function ceiling(s: GameScene, x: number, floor: number) {
+  let y = floor - TILE;
+  while (y > floor - 14 * TILE && !s.solidAt(x, y - 1)) y -= TILE;
+  return y;
+}
+/**
+ * Lives on the ceiling: follows overhead, glows, lets go. Then it lies on its back for a moment before it leaps up again.
+ * Any hit up there knocks it down.
+ */
+class Crawler extends Enemy {
+  worth = 3;
+  protected deathMs = 620;
+  private up = true;
+  private readonly floor: number;
+  constructor(s: GameScene, x: number, f: number, a: number, b: number) {
+    super(s, 'crawler', x, ceiling(s, x, f) + 24, 40, 24, 5, a, b);
+    this.floor = f;
+  }
+  get base() { return this.floor; }
+  get high() { return this.up; }
+  get bar() { return this.up ? this.feet + 10 : this.body.y - 22; }
+  arrive() { this.face(); }
+  update(dt: number) {
+    if (!this.up) { super.update(dt); return; }
+    const { body } = this;
+    this.t += dt; this.flash -= dt;
+    this.stride += Math.abs(body.vx) * dt / 1000;
+    this.think(dt);
+    if (!this.up) return;
+    body.drop = 1000; body.vy = -120; // held against the ceiling
+    if ((body.x <= this.minX && body.vx < 0) || (body.x + this.w >= this.maxX && body.vx > 0)) body.vx = 0;
+  }
+  private letGo(state: string) { this.up = false; this.body.drop = 0; this.body.vy = 40; this.set(state); }
+  protected think(dt: number) {
+    const { body, scene } = this, p = scene.player, s = dt / 1000;
+    switch (this.state) {
+      case 'idle':
+        if (this.sees(260, 340) && p.cy > this.cy) { this.set('follow'); break; }
+        if (body.x <= this.minX + 2) this.facing = 1;
+        if (body.x + this.w >= this.maxX - 2) this.facing = -1;
+        body.vx = approach(body.vx, this.facing * 30, 200 * s);
+        break;
+      case 'follow': {
+        const to = p.cx + p.body.vx * 0.22 - this.cx; // where the hero is going
+        if (Math.abs(to) > 6) this.facing = to < 0 ? -1 : 1;
+        body.vx = approach(body.vx, Math.sign(to) * Math.min(132, Math.abs(to) * 5), 520 * s);
+        if (this.t > 480 && Math.abs(to) < 26) this.tell('tell');
+        else if (!this.sees(300, 360)) this.set('idle');
+        break;
+      }
+      case 'tell':
+        if (Math.floor(this.t / 90) !== Math.floor((this.t - dt) / 90)) scene.burst(this.cx, body.y, 1, 0x6b7778, 40); // crumbs from the ceiling
+        if (this.t > 420) { this.letGo('drop'); sfx.drop(); }
+        break;
+      case 'drop':
+        if (hits(this.rect, p.rect)) p.hurt(1, this.cx);
+        if (body.down) this.land(0);
+        break;
+      case 'tumble': if (body.down) this.land(-350); break;
+      case 'rest': body.vx = approach(body.vx, 0, 700 * s); if (this.t > 1000) this.set('crouch'); break;
+      case 'crouch': body.vx = 0; if (this.t > 190) { this.set('rise'); body.vy = -580; body.drop = 1500; sfx.jump(); } break;
+      case 'rise':
+        if (body.vy > -200) { // it has met the ceiling
+          this.up = true; this.body.vx = 0; this.set('idle');
+          scene.burst(this.cx, body.y, 4, 0x6b7778, 60);
+        } else body.vy = -580;
+        break;
+    }
+  }
+  private land(t: number) {
+    this.set('rest'); this.t = t;
+    this.scene.burst(this.cx, this.feet, 7, 0x777a80, 110);
+    this.scene.shake(2, 100);
+    sfx.thud();
+  }
+  protected stagger(dir: number, knock: number) {
+    if (this.up) this.letGo('tumble');
+    else if (this.state === 'crouch') { this.set('rest'); this.t = 600; }
+    this.body.vx = dir * knock * 0.6;
+  }
+  protected pose(): Pose {
+    switch (this.state) {
+      case 'tell': return ['tell', this.t / 420];
+      case 'drop': return ['drop', (this.t / 140) % 1];
+      case 'tumble': return ['tumble', (this.t / 180) % 1];
+      case 'rest': return ['rest', this.t / 1000];
+      case 'crouch': return ['crouch', this.t / 190];
+      case 'rise': return ['rise', this.t / 160];
+      default: return Math.abs(this.body.vx) > 8 ? ['creep', (this.stride / 44) % 1] : ['cling', this.loop(1020)];
+    }
+  }
+}
+
+/** A plant that defends itself: lobs seeds that burst into clouds, and blows one around itself when someone comes close. The blade can send its seeds away. */
+class Spitter extends Enemy {
+  worth = 4;
+  protected deathMs = 720;
+  constructor(s: GameScene, x: number, f: number, a: number, b: number) { super(s, 'spitter', x, f, 32, 48, 8, a, b); }
+  /** Grows out of the ground when it joins a fight. */
+  arrive() { this.face(); this.set('sprout'); }
+  protected think(dt: number) {
+    const { scene, facing } = this, p = scene.player;
+    this.body.vx = approach(this.body.vx, 0, 900 * dt / 1000);
+    switch (this.state) {
+      case 'sprout': if (this.t > 550) this.set('idle'); break;
+      case 'idle': {
+        const seen = this.sees(320, 210), near = Math.abs(this.toPlayer) < 76 && Math.abs(p.cy - this.cy) < 70;
+        if (seen) this.face();
+        if (seen && near && this.t > 320) this.tell('tellPuff');
+        else if (seen && !near && this.t > 950 && scene.clear(this.cx, this.body.y - 4, p.cx, p.cy)) this.tell('tell');
+        break;
+      }
+      case 'tell':
+        if (this.t > 560) {
+          const x = this.cx + facing * 14, y = this.body.y - 2, g = 620;
+          [0, 1].forEach(i => { // one to where the hero is, one to where the hero is going
+            const air = 0.85 + i * 0.2, tx = p.cx + p.body.vx * 0.75 * i + (i && Math.abs(p.body.vx) < 40 ? facing * 54 : 0);
+            scene.fire({ x, y, w: 12, h: 12, vx: clamp((tx - x) / air, -420, 420), vy: (p.body.feet - 8 - y) / air - g * air / 2, g, friendly: false, damage: 1, life: 4000, kind: 'spore', owner: this });
+          });
+          sfx.spit();
+          this.set('spit');
+        }
+        break;
+      case 'spit': if (this.t > 230) this.set('rest'); break;
+      case 'rest': if (this.t > 1250) this.set('idle'); break;
+      case 'tellPuff': if (this.t > 500) { scene.hazards.cloud(this.cx, this.feet - 26, 1000); sfx.spit(); this.set('puff'); } break;
+      case 'puff': if (this.t > 240) this.set('rest'); break;
+    }
+  }
+  burn() { this.graze(2, 0); } // dry leaves
+  /** Rooted, and a warning goes on whatever happens to it. */
+  protected stagger() { if (!this.state.startsWith('tell')) this.stun = 110; }
+  protected pose(): Pose {
+    if (this.stun > 0) return ['hurt', 1 - this.stun / 110];
+    switch (this.state) {
+      case 'sprout': return ['sprout', this.t / 550];
+      case 'tell': return ['tell', this.t / 560];
+      case 'spit': return ['spit', this.t / 230];
+      case 'rest': return ['rest', this.t / 1250];
+      case 'tellPuff': return ['tellPuff', this.t / 500];
+      case 'puff': return ['puff', this.t / 240];
+      default: return ['idle', this.loop(1320)];
+    }
+  }
+}
+
 export function spawn(kind: Kind, s: GameScene, x: number, floor: number, a: number, b: number): Enemy {
-  return new { hound: Hound, scavenger: Scavenger, brute: Brute, magpie: Magpie }[kind](s, x, floor, a, b);
+  return new { hound: Hound, scavenger: Scavenger, brute: Brute, magpie: Magpie, warden: Warden, crawler: Crawler, spitter: Spitter }[kind](s, x, floor, a, b);
 }
 
 /**

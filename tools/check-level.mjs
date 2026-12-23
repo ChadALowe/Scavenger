@@ -6,7 +6,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import './ts.mjs';
 const { Atlas, allMoves, tryMove } = await import('../src/planner.ts');
 const { World } = await import('../src/world.ts');
-const { AREAS, CAMPS, ARENA, gather } = await import('../src/level.ts');
+const { AREAS, CAMPS, ARENA, gather, shift } = await import('../src/level.ts');
 const { TILE, hits } = await import('../src/geom.ts');
 const { T } = await import('../src/tuning.ts');
 
@@ -54,6 +54,8 @@ if (!main.spots.some(goal)) problems.push('The boss cannot be reached.');
 for (const c of CAMPS) if (!near(main.spots, c.x, c.y)) report(problems, c.x, c.y, 'camp cannot be reached');
 for (const l of world.loot) if (full.flying.includes(l.id)) report(problems, l.x / TILE, l.y / TILE, `scrap (${l.amount}) cannot be reached`);
 for (const c of world.crates) if (!full.spots.some(s => !s.wall && Math.abs(s.x - c.x) < 80 && Math.abs(s.y - c.y) < 50)) report(problems, c.x / TILE, c.y / TILE, 'crate cannot be reached');
+const finds = [...world.gear, ...gather(a => a.notes, ([id, x, y, how], a) => ({ id, x: (x + a.x) * TILE, y: y * TILE, wall: how === 'wall' }))];
+for (const f of finds) if (!full.spots.some(s => !s.wall && Math.abs(s.x - f.x) < 20 && s.y > f.y - 6 && s.y < f.y + (f.wall ? 56 : 6))) report(problems, f.x / TILE, f.y / TILE, `${f.id} cannot be reached`);
 for (const c of world.cracked) if (!main.spots.some(s => !s.wall && s.x > c.rect.x - 60 && s.x < c.rect.x + c.rect.w + 60 && s.y > c.rect.y && s.y < c.rect.y + c.rect.h + 40)) report(problems, c.box[0], c.box[1], 'cracked wall cannot be reached to break it');
 const stuck = new Map();
 for (const s of full.spots) if (!s.wall && s.cost === undefined) { const k = `${Math.floor(s.x / TILE / 4)},${Math.round(s.y / TILE / 3)}`; if (!stuck.has(k)) stuck.set(k, s); }
@@ -73,15 +75,19 @@ for (const c of CAMPS) if (near(main.spots, c.x, c.y) && !near(weak.spots, c.x, 
 // --- things placed wrong ---------------------------------------------------------------------------------------------
 const { grid, lifts, ledges, jets } = world;
 const floorAt = (x, y) => grid.at(Math.floor(x), y) || ledges.some(l => !lifts.includes(l) && Math.abs(l.y / TILE - y) < 0.01 && x >= l.x / TILE && x <= (l.x + l.w) / TILE);
-const size = { hound: 1, scavenger: 2, brute: 3, magpie: 5 };
+const size = { hound: 1, scavenger: 2, brute: 3, magpie: 5, warden: 2, crawler: 2, spitter: 2 };
+/** The lowest free row under the ceiling over a place, or null where there is none a crawler could hang from. */
+const roof = (x, y) => { for (let r = y - 1; r > y - 14; r--) if (grid.at(Math.floor(x), r - 1)) return r; return null; };
 const spawns = [...gather(a => a.spawns, (s, a) => [s, a]), ...gather(a => a.fights, (f, a) => f.waves.flat().map(s => [s, a])).flat()];
 for (const [[kind, x, y, from, to], a] of spawns) {
   if (x < from || x > to) report(problems, x + a.x, y, `${kind} starts outside its own stretch`);
+  if (kind === 'crawler' && roof(x + a.x, y) === null) report(problems, x + a.x, y, 'no ceiling for the crawler');
   for (let i = from + 0.1; i < to; i += 0.5) {
     if (kind !== 'magpie' && !floorAt(i + a.x, y)) { report(problems, i + a.x, y, `no floor under the ${kind}'s stretch`); break; }
     let blocked = false;
     for (let j = kind === 'magpie' ? 3 : 1; j <= size[kind]; j++) blocked ||= grid.at(Math.floor(i + a.x), y - j);
     if (blocked) { report(problems, i + a.x, y, `a wall inside the ${kind}'s stretch`); break; }
+    if (kind === 'crawler' && roof(i + a.x, y) !== roof(x + a.x, y)) { report(problems, i + a.x, y, 'the ceiling is not level over the crawler'); break; }
   }
 }
 for (const l of lifts) for (let k = 0; k <= 1; k += 0.05) {
@@ -95,6 +101,8 @@ for (const c of CAMPS) {
   if (jets.some(j => Math.abs((j.x + j.w / 2) / TILE - c.x) < 3 && Math.abs(j.y / TILE - c.y) < 4)) report(problems, c.x, c.y, 'steam or sparks next to a camp');
 }
 for (const c of world.crates) if (!floorAt(c.x / TILE, c.y / TILE)) report(problems, c.x / TILE, c.y / TILE, 'crate has no floor');
+for (const f of finds) if (f.wall ? grid.solid(f.x, f.y) : !floorAt(f.x / TILE, f.y / TILE) || grid.solid(f.x, f.y - 8)) report(problems, f.x / TILE, f.y / TILE, `${f.id} is in the wrong place`);
+for (const [id, box] of gather(a => a.calls, ([id, at], a) => [id, shift(at, a)])) if (!main.spots.some(s => s.x > box[0] * TILE && s.x < (box[0] + box[2]) * TILE && s.y > box[1] * TILE && s.y - 60 < (box[1] + box[3]) * TILE)) report(problems, box[0], box[1], `nobody would hear "${id}" on the radio`);
 for (const [list, name] of [[world.crates, 'crate'], [world.loot, 'scrap']]) for (const o of list) if (grid.solid(o.x, o.y - 8)) report(problems, o.x / TILE, o.y / TILE, `${name} is inside a wall`);
 
 // --- the fastest way through ------------------------------------------------------------------------------------------

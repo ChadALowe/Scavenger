@@ -101,14 +101,15 @@ export class Mover {
     return 0;
   }
 
-  protected tryJump() {
-    const b = this.body;
+  /** `early`: ms ago that the button may have been pressed, when the hero could not jump until now. */
+  protected tryJump(early = 0) {
+    const b = this.body, since = Math.max(T.jumpBuffer, early);
     if (this.coyote > 0) {
-      if (!this.pad.take('jump', T.jumpBuffer)) return false;
+      if (!this.pad.take('jump', since)) return false;
       b.vy = -T.jumpSpeed + Math.min(0, b.lift); // a rising platform throws you a little higher
       this.onJump(0);
     } else if (this.wallCoyote > 0) {
-      if (!this.pad.take('jump', T.jumpBuffer)) return false;
+      if (!this.pad.take('jump', since)) return false;
       b.vy = -T.wallJumpY;
       b.vx = -this.wallSide * T.wallJumpX;
       this.facing = -this.wallSide;

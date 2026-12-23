@@ -15,13 +15,20 @@ export const street: Area = {
     ['hound', 25, 14, 23.2, 26.8],
     ['scavenger', 34, 10, 31.2, 35.8],
     ['hound', 46, 14, 40.5, 56.8],
-    ['hound', 50, 14, 40.5, 56.8],
+    ['spitter', 46.6, 14, 45.6, 47.6],
     ['scavenger', 55, 14, 49, 56.8],
+    ['warden', 53.4, 14, 51.1, 56.8],
   ],
   crates: [[6.5, 14], [7.6, 14], [28.5, 12], [43.6, 14], [54.6, 14]],
   scrap: [[16, 13, 1], [21, 12.4, 1], [22, 12.4, 1], [33, 10, 1], [38, 12, 1], [39, 12.4, 1], [58, 12.4, 1], [59, 12.4, 1], [52, 17, 5], [53.2, 17, 5]],
   secrets: [[50, 15, 4, 2]],
-  hints: [[5, 9.6, 'Armoured: hit it from behind\nor just after it slams']],
+  notes: [['door', 25.9, 14]],
+  calls: [['street', [0, 6, 4, 9]]],
+  hints: [
+    [5, 9.6, 'Armoured: hit it from behind\nor just after it slams'],
+    [43.6, 8.9, 'Spores can be shot,\nor knocked back'],
+    [53.4, 8.9, 'Shield: dodge right past it,\nor break it with the third swing'],
+  ],
   look: {
     tiles: 'street-tiles', sheets: ['street-props'],
     window: [0, 14], reach: [3, 0], above: 0x292c40, // the open top of the metro shaft
@@ -42,6 +49,7 @@ export const street: Area = {
       ['sign', 2.2, 14], ['streetlamp', 7, 14], ['tyres', 18.4, 14], ['traffic', 19.2, 14, { flip: true }],
       ['shelter', 25.2, 14], ['streetlamp', 42.5, 14, { flip: true }], ['tyres', 44.6, 14], ['sign', 48, 14],
       ['shelter', 52.2, 14], ['traffic', 56, 14],
+      ['m-dark', 28.5, 13.75, { depth: 1.16 }], ['m-door', 33.5, 12.5, { depth: 1.16 }],
     ],
   },
 };

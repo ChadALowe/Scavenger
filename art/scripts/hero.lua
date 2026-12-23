@@ -1,11 +1,12 @@
--- pieces: hero
--- Builds art/hero.aseprite: a posed rig drawn at native resolution, one layer per body part.
--- NOTE: running this again overwrites hand edits made in hero.aseprite.
-local ROOT = app.params.root
+-- pieces: hero hero-hammer
+-- Builds art/hero.aseprite and art/hero-hammer.aseprite: a posed rig drawn at native resolution, one layer per body part.
+-- It is the same hero twice: once with the blade, once with the pipe hammer.
+-- NOTE: running this again overwrites hand edits made in those files.
+local ROOT, ONLY = app.params.root, app.params.only
 local L = dofile(ROOT .. "/art/scripts/lib.lua")
 local R, INK = L.ramp, L.INK
 local W, H, OX, OY = 176, 112, 80, 100 -- feet stand at (OX, OY)
-local LAYERS = {"scarf","pack","arm back","leg back","leg front","coat","head","blade","arm front","fx"}
+local LAYERS = {"scarf","slung","pack","arm back","bottle","leg back","leg front","coat","head","swing","blade","hammer","shotgun","hand back","arm front","fx"}
 
 local HEAD = {
   "......KKKKKK......",
@@ -110,6 +111,148 @@ local function gun(img, hx, hy, ang, flash)
   seg(2, 4.5, 6, 4.5, 1.5, R.teal, 0.05)
 end
 
+-- Draws a part in its own coordinates: u runs from (x, y) along ang, v to the left of that. fn(u, v) returns a colour or nil.
+local function part(img, x, y, ang, u0, u1, v0, v1, fn)
+  local ca, sa, cx, cy = math.cos(rad(ang)), math.sin(rad(ang)), X(x), Y(y)
+  local r = math.ceil(math.sqrt(math.max(u0 * u0, u1 * u1) + math.max(v0 * v0, v1 * v1))) + 1
+  for j = math.max(0, math.floor(cy) - r), math.min(H - 1, math.floor(cy) + r) do for i = math.max(0, math.floor(cx) - r), math.min(W - 1, math.floor(cx) + r) do
+    local px, py = i + 0.5 - cx, cy - j - 0.5
+    local u, v = px * ca + py * sa, py * ca - px * sa
+    local c = u >= u0 and u < u1 and v >= v0 and v < v1 and fn(u, v)
+    if c then img:drawPixel(i, j, c) end
+  end end
+end
+-- Colour on something round that lies along ang. n = -1..1 from its right side to its left.
+local function round(ramp, ang, n, bias, lo, hi)
+  return ramp[L.clamp(L.shade(ramp, -n * math.sin(rad(ang)), -n * math.cos(rad(ang)), bias), lo or 1, hi or #ramp)]
+end
+
+-- Pipe hammer: an old gate valve on a length of water pipe, hand wheel and all. (cx, cy) = middle of the head, ang = where the pipe points,
+-- face = where the striking plate is: 1 = left of the pipe, -1 = right of it.
+local function hammer(img, cx, cy, ang, face)
+  part(img, cx, cy, ang, -48, 9, -15, 15, function(u, side)
+    local v = side * face -- the plate is at the far end of v
+    local a, b = math.abs(u), math.abs(v)
+    local function pipe(ramp, r, bias, lo, hi) return round(ramp, ang, side / r, bias, lo, hi) end
+    local function head(ramp, r, bias, lo, hi) return round(ramp, ang - 90, u / r, bias, lo, hi) end
+    if u > -7.8 then
+      if v > 10.4 then -- striking plate, beaten bright
+        if v > 13.4 or a > 8.6 or a > 7.6 and v > 12.4 then return end
+        local n = L.noise(u + 9, 1, 2.6, 71)
+        return v > 11.8 and R.steel[n > 0.8 and 5 or 6] or R.steel[n > 0.66 and 4 or 5]
+      end
+      if v > 7.4 or v < -7.4 and v > -11 then -- flanges
+        if a > 8.4 then return end
+        if v > 0 and (math.abs(u + 4.4) < 0.7 or math.abs(u - 2.4) < 0.6 and v > 8.8) then return R.steel[5] end -- scratches
+        if v < 0 and L.noise(u + 40, v * 0.6 + 40, 5, 73) > 0.62 then return head(R.rust, 8.4, -0.05, 2, 3) end
+        return head(R.steel, 8.4, v > 0 and -0.16 or -0.2, 2, 4)
+      end
+      if v <= -11 then return a < 5.4 and v > -13.4 and head(R.steel, 5.4, -0.3, 1, 3) or nil end -- plug
+      if b > 5 then -- neck, with the nuts of the big bolts
+        for q = -5.3, 5.3, 5.3 do if math.abs(u - q) < 1.5 then return R.steel[b > 6.4 and 3 or u < q and 6 or 5] end end
+        return a < 7 and R.teal[1] or nil
+      end
+      if a > 8 then return end
+      if L.noise(u + 11, v + 31, 5, 77) > 0.6 then return head(R.rust, 8, 0, 3, 4) end
+      return head(R.teal, 8, 0, 2, 5)
+    end
+    if u > -17.4 and u < -13.6 then -- its hand wheel, seen from the side
+      if b > 8.6 or b > 7.4 and (u > -14.6 or u < -16.4) then return end
+      return u > -14.8 and R.red[2] or pipe(R.red, 8.6, 0.08, 2, 4)
+    end
+    if u > -10.4 then return b < 5.6 and (math.abs(b - 3.8) < 1 and R.steel[5] or pipe(R.teal, 5.6, 0, 2, 5)) or nil end -- bonnet
+    if u > -13.6 then return b < 3.8 and pipe({ R.rust[3], R.rust[4], R.rust[5], R.glow[1] }, 3.8, 0) or nil end          -- brass nut
+    if u < -44 then return b < 3 and u > -47.5 and pipe(R.steel, 3, -0.2, 1, 4) or nil end
+    if u > -43 and u < -26 then -- tape round the grip
+      local i = L.shade(R.coat, -side / 2.7 * math.sin(rad(ang)), -side / 2.7 * math.cos(rad(ang)), 0.12)
+      return b < 2.7 and R.coat[L.clamp(i - math.floor((u + side * 0.55 + 100) / 2.6) % 2, 2, 6)] or nil
+    end
+    if u > -21.4 and u < -15.4 then return b < 3.2 and pipe(R.steel, 3.2, (u < -20 or u > -16.8) and 0.05 or -0.25, 1, 5) or nil end -- socket
+    if b < 2.3 then return L.noise(u, 3, 5, 61) > 0.64 and pipe(R.rust, 2.3, 0.05, 2, 5) or pipe(R.steel, 2.3, -0.1, 1, 5) end
+  end)
+end
+
+-- Sawn-off shotgun: two barrels of water pipe side by side. (gx, gy) = the grip, ang = where it points, open = how far the barrels hang down.
+local function shotgun(img, gx, gy, ang, open)
+  part(img, gx, gy, ang, -13, 4, -9, 8, function(u, v)
+    if u > -3.6 and v > -2.6 and v < 5.8 then -- action with its brass lock
+      if (u - 0.4) ^ 2 + (v - 1.8) ^ 2 < 2.6 then return R.glow[1] end
+      return R.steel[v > 4.6 and 5 or v > 0.6 and 4 or v > -1.4 and 3 or 2]
+    end
+    if u > -5.4 and u < -3 and v > 4 and v < 7.6 then return R.steel[u < -4.2 and 5 or 3] end -- cock
+    if u < -3 then -- wooden stock, sawn off, with tape
+      local w = (v + 0.4 - (u + 3) * 0.6) / (2.8 - (u + 3) * 0.07)
+      if math.abs(w) >= 1 or u < -12 then return end
+      if u < -10.8 then return R.coat[6] end
+      if u > -8.8 and u < -5 then return R.coat[L.clamp((w > 0.2 and 5 or 4) + (u % 2 < 1 and 1 or 0), 3, 6)] end
+      return round(R.rust, ang, w, 0.12, 2, 5)
+    end
+    if v < -2.6 and v > -6 and (v < -5 and u > -0.8 or u > 2.8) then return R.steel[3] end -- trigger guard
+  end)
+  local a = ang - (open or 0)
+  local hx, hy = pol(gx, gy, ang, 3); hx, hy = pol(hx, hy, ang - 90, 1.6) -- the hinge
+  part(img, hx, hy, a, 0, 20, -2, 12, function(u, v)
+    if u > 13.6 and u < 16.2 and v > 8.4 and v < 11 then return R.teal[v > 9.8 and 6 or 5] end -- tin sight
+    local far, ring = v > 4.5, u > 16
+    local w = far and (v - 6) / (ring and 2.9 or 2.4) or (v - 1.8) / (ring and 3.3 or 2.8)
+    if math.abs(w) >= 1 then return end
+    if v > 4.2 and v < 5.3 and not ring then return INK end -- between the barrels
+    if u > 18.8 then return R.steel[1] end
+    local i = w > 0.5 and 5 or w > -0.1 and 4 or w > -0.6 and 3 or 2
+    if u > 5.4 and u < 10.6 then return R.rust[L.clamp(i - (u % 1.8 < 0.9 and 0 or 2), 2, 5)] end -- wire
+    if u > 14.6 and not ring then return R.steel[2] end
+    return R.steel[ring and i + (i > 3 and 1 or 0) or far and math.max(2, i - (w > 0.5 and 0 or 1)) or i]
+  end)
+end
+
+-- Fire is white, pale yellow and brown at the edge, with a dark red rim so that it shows against a bright sky. pts = {along, across, ...}
+local function fire(img, x, y, ang, pts, cores)
+  local im = Image(W, H, ColorMode.RGB)
+  for i, core in ipairs(cores) do
+    local out = {}
+    for k = 1, #pts, 2 do
+      local a, b = pol(x, y, ang, pts[k] * core[1] + core[2]); a, b = pol(a, b, ang + 90, pts[k + 1] * core[1])
+      out[#out+1] = { X(a), Y(b) }
+    end
+    L.poly(im, out, function() return core[3] end)
+  end
+  L.outline(im, R.rust[2])
+  img:drawImage(im, Point(0, 0))
+end
+local BLAST = { 0,3, 2.5,5, 0,12.6, 6.5,8, 12.5,12.4, 12.5,7, 21,7.6, 17,3.4, 26,0.4, 17,-2.8, 22,-7, 12.8,-6.8, 11.5,-13, 6.5,-8, 0.5,-12, 2.5,-5, 0,-3 }
+local FLAME = { 0,2, 3,2.8, 6,1.6, 10,0, 5.4,-1.6, 2.6,-2.6, 0,-1.8 }
+-- Smoke: circles {x, y, r} that run together into one cloud, lit from above.
+local function smoke(img, circles)
+  local function inside(x, y) for _, c in ipairs(circles) do if (x + 0.5 - X(c[1])) ^ 2 + (y + 0.5 - Y(c[2])) ^ 2 < c[3] * c[3] then return true end end end
+  for y = 0, H - 1 do for x = 0, W - 1 do if inside(x, y) then
+    L.px(img, x, y, not inside(x - 1, y - 2) and R.steel[5] or not inside(x, y + 2) and R.stone[5] or not inside(x + 1, y + 4) and R.stone[6] or R.stone[7])
+  end end end
+end
+local function shell(img, x, y, ang)
+  part(img, x, y, ang, -3.4, 3.4, -1.9, 1.9, function(u, v) return u < -1.4 and (v > 0 and R.glow[2] or R.glow[1]) or R.red[v > 0.6 and 4 or 3] end)
+end
+-- A bottle with a burning rag, the same that flies in the sheet "thrown". (x, y) = the hand that holds it.
+local function bottle(img, fx, x, y, ang)
+  x, y = pol(x, y, ang, 2)
+  part(img, x, y, ang, -5, 14, -4, 4, function(u, v)
+    local r = u < 5 and 3.4 or u < 6.6 and 2.4 or 1.4
+    if u > 8.6 then return math.abs(v) < (u > 10 and 2.4 or 1.6) and R.steel[v > 0.4 and 6 or 5] or nil end
+    if math.abs(v) >= r then return end
+    if v < 0.8 and u > -4 and u < -0.4 then return R.rust[v < -2 and 2 or (u > -2.6 and u < -1.8) and 2 or 4] end -- fingers
+    if v > 0.4 and v < 1.6 and u > -3.6 and u < 4 then return R.steel[6] end
+    return R.moss[v < -r * 0.5 and 3 or v > r * 0.5 and 4 or 5]
+  end)
+  local tx, ty = pol(x, y, ang, 11.5)
+  fire(fx, tx, ty, 98, FLAME, { {1.15, 0, R.glow[1]}, {0.92, 0.3, R.glow[2]}, {0.5, 0.6, R.steel[6]} })
+end
+local function glint(img, x, y, r)
+  x, y = L.round(X(x)), L.round(Y(y))
+  for i = -r, r do
+    L.px(img, x + i, y, math.abs(i) > r - 2 and R.teal[6] or R.steel[6]); L.px(img, x, y + i, math.abs(i) > r - 2 and R.teal[6] or R.steel[6])
+    if math.abs(i) < r - 3 then L.px(img, x + i, y + 1, R.steel[6]); L.px(img, x + 1, y + i, R.steel[6]) end
+  end
+end
+
 local function arc(img, a) -- slash: {x, y, r, from, to, thick, fade, squashY}
   local x0, y0, r, from, to, thick, fade, sq = table.unpack(a)
   for y = 0, H - 1 do for x = 0, W - 1 do
@@ -141,6 +284,9 @@ local function draw(p)
   local nx, ny = pol(hx, hy, up, 20)
   local shx, shy = pol(hx, hy, up, 16.5)
   local ff, bf = p.ff, p.bf
+  local h, sg, tw = p.ham, p.sg, p.twist or 0 -- twist turns the chest: the near shoulder goes back and the far one forward
+  local function on(d) return { pol(h.x, h.y, h.a + 180, d) } end -- a place on the hammer's pipe
+  local fh, bh = h and on(h.f) or p.fh, h and h.b and on(h.b) or p.bh
 
   -- Scarf tail trails along p.wind (degrees), rippling with p.wave.
   do
@@ -164,7 +310,7 @@ local function draw(p)
     local rx, ry = pol(bx, by, up, 4.4)
     limb(img, rx - 1.5, ry, rx + 2, ry, 3.4, 3.4, R.dusk, 0.05)
   end
-  local bhx, bhy = arm(im["arm back"], shx + 2, shy - 0.5, p.bh, -0.24)
+  local bhx, bhy = arm(im[p.cross and "hand back" or "arm back"], shx + 2 + tw, shy - 0.5, bh, -0.24, p.elbow2)
   if p.gun then gun(im["arm back"], bhx, bhy, p.gun) end
   leg(im["leg back"], hx - 1.5, hy, bf, -0.26)
   leg(im["leg front"], hx + 1, hy, ff, 0)
@@ -210,8 +356,28 @@ local function draw(p)
     local _, _, gx, gy = ik(shx - 1.5, shy, bx, by, 10.5, 10.5, p.elbow or -1)
     blade(im["blade"], gx, gy, p.blade)
   end
-  arm(im["arm front"], shx - 1.5, shy, p.fh, 0.04, p.elbow)
-  if p.arc then arc(im["fx"], p.arc) end
+  if h then
+    local to = im[h.far and "slung" or "hammer"]
+    hammer(to, h.x, h.y, h.a, h.face or -1)
+    if h.sunk then for y = OY, H - 1 do for x = 0, W - 1 do to:drawPixel(x, y, 0) end end end -- the ground hides the rest
+  end
+  if p.slung then -- the weapon on the back, grip up; the number says how far it is pulled out
+    local x, y = pol(shx, shy, up + 90, 10); x, y = pol(x, y, up, p.slung[2])
+    if p.slung[1] == "blade" then blade(im["slung"], x, y, up + 168)
+    else x, y = pol(x, y, up + 171, 30); hammer(im["slung"], x, y, up + 171, 1) end
+  end
+  if sg then
+    shotgun(im["shotgun"], sg.x, sg.y, sg.a, sg.open)
+    for _, s in ipairs(sg.shells or {}) do shell(im["shotgun"], s[1], s[2], s[3]) end
+    if sg.blast then fire(im["fx"], sg.blast[1], sg.blast[2], sg.a, BLAST, { {1, 0, R.glow[1]}, {0.88, 0.4, R.glow[2]}, {0.6, 0, R.steel[6]} }) end
+    if sg.smoke then smoke(im["fx"], sg.smoke) end
+  end
+  if (sg or h and h.b) and not p.cross then limb(im["hand back"], bhx, bhy, bhx + 0.6, bhy, 2.8, 2.8, R.rust, -0.2) end
+  if p.bottle then bottle(im["bottle"], im["fx"], bhx, bhy, p.bottle) end
+  for _, s in ipairs(p.sparks or {}) do fire(im["fx"], s[1], s[2], s[3], FLAME, { {s[4], 0, R.glow[1]}, {s[4] * 0.8, 0.2, R.glow[2]} }) end
+  if p.glint then arc(im["fx"], p.glint[4]); glint(im["fx"], p.glint[1], p.glint[2], p.glint[3]) end
+  arm(im["arm front"], shx - 1.5 - tw, shy, fh, 0.04, p.elbow)
+  if p.arc then arc(im[h and "swing" or "fx"], p.arc) end
   if p.flash then
     local fx, fy = p.flash[1], p.flash[2]
     for i = 0, 7 do
@@ -221,7 +387,7 @@ local function draw(p)
       limb(im["fx"], fx, fy, ex, ey, 2.6, 0.7, {R.glow[1], R.glow[2], R.steel[6]}, 0.3)
     end
   end
-  for _, n in ipairs(LAYERS) do if n ~= "fx" and n ~= "head" then L.outline(im[n], INK) end end
+  for _, n in ipairs(LAYERS) do if n ~= "fx" and n ~= "head" and n ~= "swing" then L.outline(im[n], INK) end end
   return im
 end
 
@@ -334,25 +500,154 @@ do
   })
 end
 
--- Build ------------------------------------------------------------------------
-local spr = Sprite(W, H, ColorMode.RGB)
-spr:setPalette(L.palette)
-local layers = {}
-for i, n in ipairs(LAYERS) do layers[n] = i == 1 and spr.layers[1] or spr:newLayer(); layers[n].name = n end
-local only, n, ranges = app.params.anim, 0, {} -- anim=run,jump draws just those, for previews
-for _, anim in ipairs(A) do
-  if not only or only == "" or (","..only..","):find(","..anim.name..",", 1, true) then
-    local first = n + 1
-    for _, pose in ipairs(anim.frames) do
-      n = n + 1
-      if n > #spr.frames then spr:newEmptyFrame() end
-      spr.frames[n].duration = anim.ms / 1000
-      for name, img in pairs(draw(pose)) do if not img:isEmpty() then spr:newCel(layers[name], n, img, Point(0, 0)) end end
-    end
-    ranges[#ranges+1] = { anim.name, first, n }
-  end
+
+-- Moves of both sheets: the shotgun from the hip, a throw with the free arm, and changing weapons. hold(i, pose) puts the melee weapon into frame i of the throw.
+local function extras(name, hold)
+  local base = with(STAND, { blade=false, ff={9,0,0}, bf={-12,0,0}, slung={name,9} })
+  add("shoot2", 64, {
+    with(base, { hip={-4,25}, lean=-6, wind=172, wave=0, skirt=0, fh={2,27}, bh={12,28}, sg={ x=4, y=29, a=4, blast={26,32} } }),
+    with(base, { hip={-8,23}, lean=-18, ff={10,3,20}, wind=36, wave=0.2, skirt=6, flare=3, head={-1,0}, fh={-5,31}, bh={4,37}, sg={ x=-3, y=33, a=38, smoke={{18,51,4.6},{23,55,3.8},{19,57,3},{27,59,2.4},{14,55,2.2}} } }),
+    with(base, { hip={-4,24}, lean=-3, wind=118, wave=0.4, skirt=3, flare=1, fh={1,29}, bh={12,23}, sg={ x=3, y=31, a=24, open=56, shells={{9,45,70},{16,49,20}}, smoke={{26,60,3},{30,62,2.2},{22,58,1.8}} } }),
+    with(base, { hip={-3,24}, lean=4, wind=158, wave=0.6, skirt=0, fh={1,30}, bh={12,31}, sg={ x=3, y=32, a=14, shells={{17,55,170},{27,46,300}} } }),
+    with(base, { hip={-2,26}, lean=6, wind=196, wave=0.8, skirt=-2, fh={2,27}, bh={12,25}, sg={ x=4, y=29, a=-13 } }), -- the game also uses this one to take aim
+  })
+  add("throw", 60, {
+    with(STAND, hold(1, { hip={-4,26}, lean=-17, ff={9,4,22}, bf={-9,0,0}, bh={-25,46}, elbow2=1, twist=-3, bottle=118, wind=214, wave=0, skirt=2 })),
+    with(STAND, hold(2, { hip={3,26}, lean=17, ff={14,0,0}, bf={-11,3,-20}, bh={28,54}, elbow2=1, twist=4, wind=190, wave=0.3, skirt=-6, sparks={{-13,61,160,0.6},{0,69,180,0.8},{16,69,200,1}} })),
+    with(STAND, hold(3, { hip={5,24}, lean=28, ff={16,0,0}, bf={-12,4,-38}, bh={28,20}, twist=3, wind=164, wave=0.5, skirt=-8, flare=2 })),
+    with(STAND, hold(4, { hip={2,26}, lean=13, ff={12,0,0}, bf={-10,1,-6}, bh={18,24}, wind=182, wave=0.8, skirt=-4 })),
+  })
+  add("swap", 60, {
+    with(STAND, { blade=false, hip={-1,25}, lean=6, fh={-9,56}, elbow=1, bh={13,31}, slung={name,14}, wind=216, wave=0 }),
+    with(STAND, { blade=false, hip={-2,25}, lean=-5, fh={-14,48}, elbow=1, bh={15,35}, slung={name,7}, wind=196, wave=0.3 }),
+    with(STAND, { blade=false, hip={1,26}, lean=11, fh={18,46}, bh={7,27}, wind=176, wave=0.6, skirt=-4, glint={21,51,6,{4,44,21,150,28,5,0,0.9}} }),
+  })
 end
--- Tags last: appending frames would stretch any tag that already touches the end.
-for _, r in ipairs(ranges) do spr:newTag(r[2], r[3]).name = r[1] end
-spr:saveAs(app.params.out or (app.params.root .. "/art/hero.aseprite"))
-print(n .. " frames, " .. L.count .. " colours")
+extras("blade", function(i, o) return with({ fh=({{0,25},{-3,25},{0,21},{2,24}})[i], blade=({205,196,188,198})[i] }, o) end)
+local BLADE = A
+
+-- With the hammer --------------------------------------------------------------
+-- ham = { x, y = middle of the head, a = where the pipe points, f and b = how far from there the front and the back hand hold it,
+-- face = side of the striking plate, far = behind the body, sunk = stuck in the ground }. cross = the back arm reaches across the chest.
+A = {}
+-- The head standing on the ground at x.
+local function ground(x, a, f, b, face)
+  local low, s, c = 99, math.sin(rad(a)), math.cos(rad(a)) * (face or -1)
+  for _, q in ipairs{ {8.6,12.4}, {7.6,13.4}, {8.4,-11}, {5.4,-13.4} } do low = math.min(low, q[2] * c - q[1] * math.abs(s)) end
+  return { x=x, y=-low, a=a, f=f, b=b, face=face }
+end
+-- The head hanging from a hand at (x, y), f px away.
+local function hang(x, y, a, f, b) local hx, hy = pol(x, y, a, f); return { x=hx, y=hy, a=a, f=f, b=b } end
+local HSTAND = with(STAND, { blade=false, hip={-1,26}, lean=9, ham=ground(-36, 196, 37, 45) })
+do local f = {}
+  for i = 0, 5 do -- the hammer stands still, he breathes
+    local b = math.sin(i / 6 * math.pi * 2)
+    f[#f+1] = with(HSTAND, { hip={-1, 25.8 + b * 0.8}, lean=9 - b, head={0, b > 0.5 and 0 or -0.6}, wave=i / 6, wind=207 })
+  end
+  add("idle", 150, f)
+end
+do local f = {}
+  for i = 0, 7 do
+    local a = i / 8 * math.pi * 2
+    local function foot(q)
+      local x, s = 15 * math.cos(q), math.sin(q)
+      if s >= 0 then return { x, x < -9 and 3 or 0, x < -9 and -28 or x > 11 and 14 or 0 } end
+      return { x * 0.95 - 1, -s * 9 + (x < 0 and 3 or 0), x < 0 and -48 or 8 }
+    end
+    local c, rise = math.cos(a), math.abs(math.sin(a)) * 2.4
+    f[#f+1] = { hip={1, 24.6 + rise}, lean=17, ff=foot(a), bf=foot(a + math.pi), bh={11 + c * 8, 31 + c * 2},
+      ham=hang(15, 41 + rise, 153 + 5 * math.sin(2 * a), 38), wind=192 + c * 4, wave=i / 8 * 2, skirt=-6 - math.abs(c) * 2, flare=2.5 }
+  end
+  add("run", 70, f)
+end
+local HRISE = with(RISE, { blade=false, ham=hang(-9, 28, 220, 35), bh={13,44} })
+local HFALL = with(FALL, { blade=false, ham=hang(-18, 37, 173, 36), bh={15,41} })
+add("jump", 80, { HRISE, with(HRISE, { ff={8,12,-18}, wave=0.5, wind=236, ham=hang(-10, 28, 216, 35) }) })
+add("apex", 80, { mix(HRISE, HFALL, 0.5) })
+add("fall", 80, { HFALL, with(HFALL, { wave=0.7, wind=120, flare=7, ham=hang(-18, 38, 169, 36) }) })
+local HLAND = { hip={-1,18}, lean=26, ff={11,0,0}, bf={-12,0,0}, bh={15,15}, ham=ground(-36, 187, 36), wind=160, wave=0.3, skirt=-3, flare=3 }
+add("land", 70, { HLAND, mix(HLAND, HSTAND, 0.5) })
+local HWALL = { hip={1,27}, lean=-7, ff={9,14,70}, bf={6,3,60}, bh={11,46}, ham=hang(-9, 25, 232, 26), wind=112, wave=0, skirt=-3, flare=4, head={-1,0} }
+add("wall", 120, { HWALL, with(HWALL, { ff={9,13,70}, ham=hang(-9, 25, 235, 26), wind=106, wave=0.5, flare=5 }) })
+add("dodge", 54, {
+  { hip={3,20}, lean=44, ff={13,0,0}, bf={-15,3,-30}, bh={18,16}, ham=ground(-38, 189, 36), wind=178, wave=0, skirt=-7, flare=5 },
+  { hip={0,13}, lean=66, ff={15,1,5}, bf={-25,5,-50}, bh={22,10}, ham=ground(-42, 182, 38), wind=176, wave=0.3, skirt=-9, flare=6 },
+  { hip={-2,12}, lean=68, ff={16,2,12}, bf={-27,5,-60}, bh={22,9}, ham=ground(-46, 181, 38), wind=174, wave=0.6, skirt=-10, flare=7 },
+  { hip={0,14}, lean=56, ff={14,0,4}, bf={-23,4,-40}, bh={18,12}, ham=ground(-44, 183, 38), wind=176, wave=0.9, skirt=-8, flare=5 },
+  { hip={1,21}, lean=32, ff={12,0,0}, bf={-13,1,-10}, bh={15,20}, ham=ground(-39, 189, 37), wind=182, wave=0.2, skirt=-5, flare=3 },
+})
+-- Each attack: 3 windup, 2 active, 3 recovery frames.
+add("attack1", 60, { -- a wide flat swing that carries him right round
+  { hip={-3,25}, lean=-4, ff={9,0,0}, bf={-11,0,0}, ham=ground(-42, 191, 35, 43), cross=true, twist=3, wind=204, wave=0, skirt=1 },
+  { hip={-6,23}, lean=-13, ff={10,2,14}, bf={-13,0,0}, ham=ground(-52, 187, 33, 42), cross=true, twist=5, wind=210, wave=0.2, skirt=3 },
+  { hip={-9,21}, lean=-22, ff={11,4,24}, bf={-15,0,0}, ham=ground(-60, 184, 32, 45), cross=true, twist=6, wind=216, wave=0.4, skirt=5 },
+  { hip={3,24}, lean=12, ff={17,0,0}, bf={-14,3,-22}, ham={ x=53, y=35, a=1, f=29, b=37, face=1 }, twist=-4, wind=168, wave=0.4, skirt=-9, flare=3, arc={3,39,59,192,352,50,0,0.36} },
+  { hip={5,25}, lean=4, ff={18,0,0}, bf={-12,4,-36}, ham={ x=47, y=45, a=22, f=28, b=36, face=1 }, twist=-6, wind=156, wave=0.6, skirt=-10, flare=4, arc={3,40,61,240,392,36,0.4,0.36} },
+  { hip={4,26}, lean=-6, ff={17,0,0}, bf={-5,5,-44}, ham={ x=28, y=56, a=50, f=23, b=31, face=1, far=true }, twist=-6, wind=140, wave=0.8, skirt=-6, flare=3 },
+  { hip={-2,25}, lean=-12, ff={12,5,26}, bf={-11,0,0}, ham={ x=-33, y=46, a=176, f=41, b=46, far=true }, twist=-5, wind=40, wave=0, skirt=5, flare=3 },
+  { hip={-3,22}, lean=6, ff={9,0,0}, bf={-13,0,0}, ham=ground(-39, 192, 35, 43), wind=150, wave=0.3, skirt=3 },
+})
+add("attack2", 65, { -- over the head and down
+  { hip={-3,23}, lean=2, ff={9,0,0}, bf={-12,0,0}, ham={ x=-36, y=30, a=172, f=30, b=42 }, wind=204, wave=0, skirt=1 },
+  { hip={-3,27}, lean=-9, ff={9,0,0}, bf={-10,0,0}, ham={ x=-35, y=64, a=152, f=30, b=41 }, elbow=1, elbow2=1, wind=210, wave=0.2, skirt=2 },
+  { hip={-2,31}, lean=-17, ff={8,3,-24}, bf={-8,3,-30}, ham={ x=-33, y=77, a=160, f=23, b=32 }, elbow=1, elbow2=1, wind=222, wave=0.4, skirt=3 },
+  { hip={8,19}, lean=46, ff={21,0,0}, bf={-14,4,-30}, ham={ x=51, y=11.4, a=0, f=32, b=41, sunk=true }, wind=150, wave=0.4, skirt=-10, flare=5, arc={10,28,52,140,-8,25,0,1.14} },
+  { hip={8,17}, lean=54, ff={21,0,0}, bf={-14,4,-32}, ham={ x=51, y=10.4, a=0, f=32, b=41, sunk=true }, wind=124, wave=0.6, skirt=-11, flare=6, arc={10,27,53,97,-10,19,0.36,1.14} },
+  { hip={7,18}, lean=48, ff={21,0,0}, bf={-13,3,-20}, ham={ x=51, y=10.4, a=0, f=33, b=42, sunk=true }, wind=172, wave=0.8, skirt=-7, flare=3 },
+  { hip={5,16}, lean=-15, ff={21,0,8}, bf={-16,0,0}, ham={ x=51, y=10.4, a=-3, f=41, b=47, sunk=true }, wind=212, wave=0, skirt=3, head={-1,0} },
+  { hip={-3,24}, lean=-16, ff={12,4,22}, bf={-12,0,0}, ham={ x=34, y=38, a=20, f=31, b=40 }, wind=160, wave=0.3, skirt=4 },
+})
+add("shoot", 60, {
+  with(HSTAND, { hip={-3,26}, lean=-4, ham=ground(-36, 196, 35), bh={21,36}, gun=5, wind=196, flash={43,39} }),
+  with(HSTAND, { hip={-3,26}, lean=-7, ham=ground(-36, 196, 34), bh={19,40}, gun=18, wind=190, wave=0.3 }),
+  with(HSTAND, { hip={-2,26}, lean=2, ham=ground(-36, 196, 36), bh={20,35}, gun=2, wind=200, wave=0.6 }),
+})
+add("plunge", 60, { -- straight down, head of the hammer first
+  { hip={0,35}, lean=14, ff={6,19,-30}, bf={-4,22,-50}, ham={ x=5, y=1, a=271, f=26, b=35 }, wind=96, wave=0.2, skirt=-1, flare=8 },
+  { hip={0,35}, lean=14, ff={6,20,-30}, bf={-4,23,-50}, ham={ x=5, y=1, a=270, f=26, b=35 }, wind=84, wave=0.7, skirt=-1, flare=9 },
+})
+add("hurt", 120, {
+  { hip={-3,25}, lean=-20, ff={10,2,16}, bf={-8,0,0}, bh={8,42}, ham=ground(-41, 200, 35), wind=30, wave=0, skirt=3, flare=3, head={1,-1} },
+  { hip={-3,25}, lean=-12, ff={9,0,0}, bf={-9,0,0}, bh={9,35}, ham=ground(-40, 198, 36), wind=60, wave=0.4, skirt=2, head={1,-1} },
+})
+do -- he holds on to the hammer, and goes down with it
+  local K = { hip={-3,17}, lean=14, ff={9,0,0}, bf={-14,4,-60}, ham=ground(38, -18, 34, 27), wind=232, wave=0, skirt=-2, flare=5, head={1,-2} }
+  local D = { hip={-6,7.4}, lean=84, ff={-31.5,2,-24}, bf={-33.5,4,-40}, ham=ground(45, 7, 27, 21), wind=170, wave=0.3, skirt=-6, flare=10, head={2,-1} }
+  add("death", 110, {
+    { hip={-3,26}, lean=-18, ff={10,2,14}, bf={-8,0,0}, ham=ground(40, -26, 38, 31), wind=40, wave=0, skirt=2, head={1,-1} },
+    { hip={-3,23}, lean=-4, ff={10,0,0}, bf={-10,0,0}, ham=ground(39, -24, 36, 29), wind=90, wave=0.3, skirt=0, head={1,-1} },
+    K, with(K, { lean=20, wave=0.4, head={1,-3} }), with(K, { lean=26, hip={-3,16}, ham=ground(38, -14, 34, 27), wave=0.7, head={1,-3} }),
+    with(K, { hip={-2,17.4}, lean=54, ff={-9,3,-60}, bf={-15,4,-60}, ham=ground(41, -5, 29, 23), wind=214, wave=0.9, skirt=-4, flare=7, head={1,-3} }), D, with(D, { wave=0.6, wind=176, hip={-6,7} }),
+  })
+end
+extras("hammer", function(i, o) return with({ blade=false, ham=ground(-36, 196, ({33,38,42,38})[i]) }, o) end)
+
+-- Build ------------------------------------------------------------------------
+local function build(name, anims)
+  if ONLY and ONLY ~= "" and ONLY ~= name then return end
+  local spr = Sprite(W, H, ColorMode.RGB)
+  spr:setPalette(L.palette)
+  local layers = {}
+  for i, n in ipairs(LAYERS) do layers[n] = i == 1 and spr.layers[1] or spr:newLayer(); layers[n].name = n end
+  local only, n, ranges = app.params.anim, 0, {} -- anim=run,jump draws just those, for previews
+  for _, anim in ipairs(anims) do
+    if not only or only == "" or (","..only..","):find(","..anim.name..",", 1, true) then
+      local first = n + 1
+      for _, pose in ipairs(anim.frames) do
+        n = n + 1
+        if n > #spr.frames then spr:newEmptyFrame() end
+        spr.frames[n].duration = anim.ms / 1000
+        for ln, img in pairs(draw(pose)) do if not img:isEmpty() then spr:newCel(layers[ln], n, img, Point(0, 0)) end end
+      end
+      ranges[#ranges+1] = { anim.name, first, n }
+    end
+  end
+  for _, l in pairs(layers) do if #l.cels == 0 then spr:deleteLayer(l) end end -- such as the other sheet's weapon
+  -- Tags last: appending frames would stretch any tag that already touches the end.
+  for _, r in ipairs(ranges) do spr:newTag(r[2], r[3]).name = r[1] end
+  spr:saveAs(app.params.out or (ROOT .. "/art/" .. name .. ".aseprite"))
+  spr:close()
+  print(name .. ": " .. n .. " frames, " .. L.count .. " colours")
+end
+build("hero", BLADE)
+build("hero-hammer", A)

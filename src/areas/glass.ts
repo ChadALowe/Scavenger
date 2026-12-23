@@ -25,13 +25,14 @@ export const glass: Area = {
   ],
   camps: [[3, 18]],
   spawns: [
-    ['hound', 28, 18, 23, 31.8], ['hound', 30, 18, 23, 31.8],
+    ['hound', 26, 18, 22.8, 28.4], ['crawler', 27.5, 18, 22.8, 31.8],
     ['scavenger', 51, 22, 49.2, 52.8], ['magpie', 40, 18, 33, 48],
+    ['spitter', 29.4, 18, 28.8, 30.2], ['crawler', 22, 24, 20.2, 25.8],
   ],
   fights: [{ room: [55, 12, 17, 16], gates: [[53, 16, 1, 10], [72, 23, 1, 3]], waves: [
-    [['hound', 55.5, 26, 54.2, 71.8], ['hound', 70, 26, 54.2, 71.8], ['hound', 71.1, 26, 54.2, 71.8]],
+    [['hound', 55.5, 26, 54.2, 71.8], ['hound', 70, 26, 54.2, 71.8], ['spitter', 63, 22, 62, 64]],
     [['scavenger', 58.5, 24, 57.2, 59.8], ['scavenger', 67.5, 24, 66.2, 68.8], ['magpie', 63, 26, 55, 71]],
-    [['brute', 55.6, 26, 54.2, 71.8], ['brute', 70.4, 26, 54.2, 71.8], ['magpie', 63, 26, 55, 71]],
+    [['brute', 70.4, 26, 54.2, 71.8], ['spitter', 58, 26, 57, 59], ['magpie', 63, 26, 55, 71]],
   ] }],
   crates: [[6, 18], [7, 18], [16, 24], [24, 24], [30.8, 18], [50, 22], [52, 22], [55, 26], [71, 26]],
   scrap: [
@@ -40,6 +41,8 @@ export const glass: Area = {
   ],
   omen: { at: [32, 10, 4, 14], floor: 19.5, behind: 3 },
   secrets: [[14, 20, 12, 4]],
+  notes: [['boiler', 1.1, 18], ['pods', 22.6, 18]],
+  calls: [['order', [1, 12, 5, 7]], ['late', [33, 10, 6, 14]]],
   look: {
     tiles: 'glass-tiles', sheets: ['glass-props'], pictures: ['glass-roof', 'glass-fig', 'glass-stair'], reach: [0, -3], plants: 0.4,
     crates: ['gh-seedbox', 'gh-bigpot'],
@@ -76,6 +79,7 @@ export const glass: Area = {
       // Cellar
       ['gh-lamp', 4, 10, { hang: true, depth: 1.5 }], ['gh-lamp', 12.9, 13, { hang: true, depth: 1.5 }], ['gh-lamp', 21.1, 13, { hang: true, depth: 1.5 }],
       ['gh-barrow', 13.2, 18], ['gh-pots', 27.1, 18],
+      ['m-warm', 6.75, 15.75, { depth: 0.3 }], ['m-pods', 21.5, 16.25, { depth: 0.3 }], ['m-child', 15.75, 22.75, { depth: 0.3 }], ['m-nine', 74.5, 17, { depth: 0.3 }],
     ],
     lights: [['warm', 4, 11.1], ['warm', 12.9, 14.1], ['warm', 21.1, 14.1], ['cold', 9.5, 14, 1.2]],
   },

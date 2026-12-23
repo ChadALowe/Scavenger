@@ -1,10 +1,11 @@
-// Screens that stop the game while they are open: the start on a phone, the pause menu and the results. The workbench is in shop.ts.
+// Screens that stop the game while they are open: the start on a phone, the pause menu and the results. The workbench is in shop.ts, the pictures of the story in tale.ts, and notes in cards.ts.
 import type { GameScene } from './scene';
 import { controls } from './controls';
 import { List, Page, beside, type Item } from './menu';
 import { INK } from './text';
 import { isBlocked, isMuted, toggleMute } from './sfx';
 import { POCKET, VIEW } from './view';
+import { noteCard } from './cards';
 
 export interface Screen { update(ms: number): void; destroy(): void }
 
@@ -38,22 +39,25 @@ export function startScreen(s: GameScene): Screen {
   return {
     update(ms) {
       tap.setAlpha((t += ms) % 1300 < 900 ? 1 : 0.4);
-      if (controls.menu.some(k => k === 'ok' || k === 'click' || k === 'pause')) play(s);
+      if (controls.menu.some(k => k === 'ok' || k === 'click' || k === 'pause')) { play(s); if (s.isNew) s.prologue(); }
     },
     destroy() { page.destroy(); },
   };
 }
 
-/** What it does, the keys, the gamepad button, how with thumbs where that is not plain to see, and the upgrade it needs. */
-const KEYS: [what: string, keys: string, pad: string, touch: string, needs?: string][] = [
+const built = (id: string) => (s: GameScene) => !!s.save.upgrades[id];
+/** What it does, the keys, the gamepad button, how with thumbs where that is not plain to see, and whether it is there yet. */
+const KEYS: [what: string, keys: string, pad: string, touch: string, there?: (s: GameScene) => boolean][] = [
   ['Move', 'A D or arrows', 'Stick', 'Slide your left thumb'], ['Jump', 'Space or W', 'A', 'Hold to go higher'], ['Attack', 'J or X', 'X', 'Hold to keep swinging'], ['Shoot', 'K or C', 'Y', ''], ['Dodge', 'L or Shift', 'B', ''],
-  ['Drop down', 'S on a ledge', 'Down', 'Pull the stick down'], ['Workbench', 'E at a camp', 'Up', 'Tools, at a camp'], ['Field kit', 'E', 'Up', 'Shows when you are hurt', 'kit'],
-  ['Plunge', 'S and J in the air', 'Down and X', 'In the air: stick down, Attack', 'plunge'], ['Breach round', 'Hold K', 'Hold Y', 'Hold Shoot', 'breach'],
+  ['Drop down', 'S on a ledge', 'Down', 'Pull the stick down'], ['Workbench', 'E at a camp', 'Up', 'Tools, at a camp'], ['Field kit', 'E', 'Up', 'Shows when you are hurt', built('kit')],
+  ['Weapons', 'Q or mouse wheel', 'LB', 'Small button by Attack', s => s.owns('hammer') || s.owns('shotgun')], ['Firebomb', 'G or middle click', 'LT', 'Small button by Shoot', s => s.owns('bombs')],
+  ['Plunge', 'S and J in the air', 'Down and X', 'In the air: stick down, Attack', built('plunge')], ['Breach round', 'Hold K', 'Hold Y', 'Hold Shoot', built('breach')],
 ];
 const SURE = () => controls.say('Erase progress? Press again', 'Erase progress? Press again', 'Erase all? Tap again');
 
 export function pauseScreen(s: GameScene): Screen {
-  const page = new Page(s), touch = controls.by === 'touch', w = touch ? 572 : 432, h = touch ? 296 : 244, x = (VIEW.w - w) / 2, y = touch ? 32 : 58;
+  const page = new Page(s), touch = controls.by === 'touch', keys = KEYS.filter(([, , , thumb, there]) => (!there || there(s)) && (!touch || thumb));
+  const w = touch ? 572 : 452, h = touch ? 296 : 84 + Math.max(10, keys.length) * 16, x = (VIEW.w - w) / 2, y = (VIEW.h - h) / 2;
   page.shade(0.6);
   page.plate('panel', x, y, w, h);
   page.text(VIEW.w / 2, y + 16, 'Paused', INK.bright, 'title').setOrigin(0.5, 0);
@@ -63,10 +67,11 @@ export function pauseScreen(s: GameScene): Screen {
     { text: 'Back to the last camp', act: () => { play(s); s.retry(); } },
     { text: 'Sound', value: () => (isMuted() ? 'off' : isBlocked() ? controls.say('press a key', 'press a key', 'tap') : 'on'), act: () => { toggleMute(); } },
     ...(CAN_FILL ? [full] : []),
+    ...(s.read.length ? [{ text: 'Notes', value: () => `${s.read.length} of ${s.found.allNotes}`, act: () => s.show(noteCard(s.read, pauseScreen)) }] : []),
     { text: 'New game', sure: SURE(), act: () => { play(s); s.restart(); } },
-  ], x + 22, y + (touch ? 58 : 52), touch ? 266 : 168, touch ? 38 : 18);
+  ], x + 22, y + 52, touch ? 266 : 168, touch ? 35 : 18);
   const kx = x + (touch ? 322 : 232), gap = touch ? 20 : 16;
-  KEYS.filter(k => (!k[4] || s.save.upgrades[k[4]]) && (!touch || k[3])).forEach(([what, keys, pad, thumb], i) => { page.text(kx, y + 50 + i * gap, what, INK.dim); page.text(kx + 80, y + 50 + i * gap, controls.say(keys, pad, thumb)); });
+  keys.forEach(([what, key, pad, thumb], i) => { page.text(kx, y + 50 + i * gap, what, INK.dim); page.text(kx + 80, y + 50 + i * gap, controls.say(key, pad, thumb)); });
   const { found } = s, line = [`Time ${clockText(s.save.ms)}`, `Deaths ${s.save.deaths}`, `Scrap finds ${found.got}/${found.all}`, `Secrets ${found.secrets}/${found.allSecrets}`];
   page.text(VIEW.w / 2, y + h - 30, line.join('     '), INK.good).setOrigin(0.5, 0);
   return {
@@ -79,10 +84,11 @@ export function resultsScreen(s: GameScene): Screen {
   const page = new Page(s), touch = controls.by === 'touch', w = touch ? 372 : 320, h = touch ? 272 : 252, x = (VIEW.w - w) / 2, y = touch ? 44 : 54, { found } = s;
   page.shade(0.55);
   page.plate('panel', x, y, w, h);
-  page.text(VIEW.w / 2, y + 20, 'Way clear', INK.bright, 'title').setOrigin(0.5, 0);
-  page.text(VIEW.w / 2, y + 42, 'The machine is scrap. The road is open.').setOrigin(0.5, 0);
-  const rows = [['Time', clockText(s.save.ms)], ['Deaths', String(s.save.deaths)], ['Scrap finds', `${found.got} of ${found.all}`], ['Secrets', `${found.secrets} of ${found.allSecrets}`]];
-  rows.forEach(([a, b], i) => { page.text(x + 70, y + 72 + i * 20, a, INK.dim); page.text(x + w - 70, y + 72 + i * 20, b, INK.gold).setOrigin(1, 0); });
+  page.text(VIEW.w / 2, y + 20, 'The lamps are on', INK.bright, 'title').setOrigin(0.5, 0);
+  page.text(VIEW.w / 2, y + 42, 'The pump is home, and Line 4 is dry.').setOrigin(0.5, 0);
+  const rows = [['Time', clockText(s.save.ms)], ['Deaths', String(s.save.deaths)], ['Scrap finds', `${found.got} of ${found.all}`], ['Secrets', `${found.secrets} of ${found.allSecrets}`], ['Notes', `${found.notes} of ${found.allNotes}`]];
+  rows.forEach(([a, b], i) => { page.text(x + 70, y + 68 + i * 18, a, INK.dim); page.text(x + w - 70, y + 68 + i * 18, b, INK.gold).setOrigin(1, 0); });
+  if (found.notes < found.allNotes) page.text(VIEW.w / 2, y + 161, `Read all ${found.allNotes} notes to see who comes across the bay`, INK.dim).setOrigin(0.5, 0);
   // The choices only come once the player has stopped pressing buttons, or the last swings of the fight would choose for them.
   let list: List | null = null, wait = 900;
   return {

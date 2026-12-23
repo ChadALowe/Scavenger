@@ -93,6 +93,8 @@ export interface Run {
   /** Upgrades in the order it wants them. Without a list it buys the cheapest first; [] buys nothing. */
   buy?: string[];
   seconds?: number;
+  /** Throw firebombs at whoever hides behind something. Which weapons it carries is up to `save`: { taken: ['gear:hammer'], heavy: true }. */
+  bombs?: boolean;
   /** Also list every hit taken. */
   hits?: boolean;
   /** Called every step, to watch something. */
@@ -112,11 +114,12 @@ export function playthrough(seed: number, o: Run = {}) {
   const now: { aim: Aim | null } = { aim: null };
   const hits: string[] = [];
   let wet = false, shots: { x: number; y: number }[] = [], canisters: { x: number; y: number }[] = [];
-  let hp = 0, dead = false, f = 0, tick = 0, bossFrom = 0, idle = 0, last = { x: 0, y: 0 }, camps = new Set<string>(), foeCosts: { id: Enemy | null; map: Map<Spot, number>; at: number } = { id: null, map: new Map(), at: 0 };
+  let hp = 0, dead = false, f = 0, tick = 0, thrown = -1e9, later = 0, bossFrom = 0, idle = 0, last = { x: 0, y: 0 }, camps = new Set<string>(), foeCosts: { id: Enemy | null; map: Map<Spot, number>; at: number; base: number } = { id: null, map: new Map(), at: 0, base: 0 };
 
   for (; f < (o.seconds ?? 600) * 60 && !scene().won; f++) {
     const s = scene(), p = s.player, w = s.world;
     s.rng = seeded;
+    if (s.screen) s.close(); // whatever was found needs no reading here
     if (life !== w) { // a new life: the same map, but the hero is elsewhere
       const first = !life; life = w;
       const at = CAMPS[s.campIndex];
@@ -127,15 +130,17 @@ export function playthrough(seed: number, o: Run = {}) {
       if (first) aims = [
         ...CAMPS.slice(1).map((c): Aim => ({ id: c.id, x: c.x * TILE, y: c.y * TILE, kind: 'camp', done: () => camps.has(c.id), costs: pilot.costs(near(c.x * TILE + 20, c.y * TILE, 40, 8), true) })),
         ...w.loot.map((l, i) => item(l.id, l.x, l.y, () => scene().world.loot[i].taken)),
+        ...w.gear.map((g, i) => item(`gear:${g.id}`, g.x, g.y, () => scene().world.gear[i].taken)),
         ...w.crates.map((c, i) => item(c.id, c.x, c.y, () => scene().world.crates[i].broken, 44, 8)),
         ...w.cracked.map((c, i): Aim => ({ id: c.id, x: c.rect.x + c.rect.w / 2, y: c.rect.y + c.rect.h, kind: 'wall', done: () => scene().world.cracked[i].hits >= 3, costs: new Map() })),
       ];
       now.aim = null; hp = p.hp; dead = false; idle = 0;
+      later = f + (seed * 9 + deaths.length * 23) % 160; // or it would live exactly the same life again
     }
     if (o.god) p.hp = s.stats.maxHp;
     if (p.hp < hp) {
       const foe = s.enemies.filter(e => Math.abs(e.cy - p.cy) < 90).sort((a, b) => Math.abs(a.cx - p.cx) - Math.abs(b.cx - p.cx))[0];
-      const by: string = wet ? 'pit' : s.shots.length < shots.length && canisters.some(b => Math.abs(b.x - p.cx) < 90 && Math.abs(b.y - p.cy) < 90) ? 'blast' : w.burns({ ...p.rect, x: p.cx - 40, w: 80 }) ? 'jet' : shots.some(b => Math.abs(b.x - p.cx) < 50 && Math.abs(b.y - p.cy) < 60) ? 'shot' : foe ? foe.constructor.name.toLowerCase() : '?';
+      const by: string = wet ? 'pit' : s.hazards.at(p.rect) ? 'cloud' : s.shots.length < shots.length && canisters.some(b => Math.abs(b.x - p.cx) < 90 && Math.abs(b.y - p.cy) < 90) ? 'blast' : w.burns({ ...p.rect, x: p.cx - 40, w: 80 }) ? 'jet' : shots.some(b => Math.abs(b.x - p.cx) < 50 && Math.abs(b.y - p.cy) < 60) ? 'shot' : foe ? foe.constructor.name.toLowerCase() : '?';
       const key = `${areaOf(p.cx)} ${by}`;
       hurt[key] = (hurt[key] ?? 0) + hp - p.hp;
       hits.push(`${(f / 60).toFixed(0)}s ${areaOf(p.cx)} ${(p.cx / TILE - areaAt(p.cx / TILE).x).toFixed(0)} ${by} -${hp - p.hp}`);
@@ -159,7 +164,7 @@ export function playthrough(seed: number, o: Run = {}) {
       hp = p.hp;
     }
 
-    const keys = decide(s, p);
+    const keys = f < later ? new Set<Action>() : decide(s, p);
     hold(...keys);
     o.watch?.(s, f);
     frames(1, 1000 / 60, false);
@@ -178,15 +183,20 @@ export function playthrough(seed: number, o: Run = {}) {
     const clear = (e: { cx: number; cy: number }) => { const n = Math.ceil(Math.hypot(e.cx - p.cx, e.cy - p.cy) / 16); for (let i = 1; i < n; i++) if (s.solidAt(p.cx + (e.cx - p.cx) * i / n, p.cy + (e.cy - p.cy) * i / n)) return false; return true; };
     const floor = (d: number) => !!s.boss || s.firmAt(p.cx + d * 26, feet + 6);
     const has = (id: string) => s.save.upgrades[id] ?? 0, face = (d: number) => { if (Math.sign(d) !== p.facing) keys.add(d > 0 ? 'right' : 'left'); };
-    const near = s.enemies.filter(e => !e.dead && !e.flies && Math.abs(e.cy - p.cy) < 100 && Math.abs(e.cx - p.cx) < 340 && clear(e)).sort((a, b) => Math.abs(a.cx - p.cx) - Math.abs(b.cx - p.cx))[0];
+    const near = s.enemies.filter(e => !e.dead && !e.flies && !e.high && Math.abs(e.cy - p.cy) < 100 && Math.abs(e.cx - p.cx) < 340 && clear(e)).sort((a, b) => Math.abs(a.cx - p.cx) - Math.abs(b.cx - p.cx))[0];
     const dx = near ? near.cx - p.cx : Infinity, gap = near ? Math.abs(dx) - near.w / 2 : Infinity, side = dx > 0 ? 1 : -1;
     const go = (d: number) => { if (floor(d)) keys.add(d > 0 ? 'right' : 'left'); };
-    const incoming = s.shots.find(b => !b.friendly && b.kind !== 'canister' && Math.abs(b.x - p.cx) < 60 && Math.abs(b.y - p.cy) < 60);
+    const is = (kind: string) => near?.constructor.name === kind, guarded = !!near && near.guarded(side), early = p.hammer ? 95 : 60; // the hammer takes longer
+    const incoming = s.shots.find(b => !b.friendly && b.kind !== 'canister' && Math.abs(b.x - p.cx) < early && Math.abs(b.y - p.cy) < 60);
     const rules = () => {
       const over = p.grounded || [1, 2, 3, 4].some(i => s.firmAt(p.cx, feet + i * 30));
-      if (incoming?.kind === 'bullet' && over && p.state !== 'dodge') { if (pulse) keys.add('attack'); keys.add(incoming.x > p.cx ? 'right' : 'left'); return true; }
+      if ((incoming?.kind === 'bullet' || incoming?.kind === 'spore') && over && p.state !== 'dodge') { if (pulse) keys.add('attack'); keys.add(incoming.x > p.cx ? 'right' : 'left'); return true; }
       if (!p.grounded && pilot.busy) return false; // finish the jump first
       if (incoming?.kind === 'wave') { keys.add('jump'); if (near) go(side); return true; }
+      const smog = s.hazards.at({ x: p.cx - 36, y: p.body.y - 8, w: 72, h: 72 });
+      if (smog && p.grounded && p.state !== 'attack') { const d = p.cx < smog.x ? -1 : 1; if (floor(d)) go(d); else if (floor(-d)) { go(-d); if (pulse) keys.add('dodge'); } return true; } // out of the spores, and wait
+      const above = s.enemies.find(e => !e.dead && ((e.high && e.state === 'tell') || e.state === 'drop') && Math.abs(e.cx - p.cx) < 44 && e.cy < p.cy);
+      if (above && p.grounded) { const d = p.cx < above.cx ? -1 : 1, way = floor(d) ? d : -d; go(way); if (above.t > 200 && pulse) keys.add('dodge'); return true; }
       const can = s.shots.find(b => b.kind === 'canister' && !b.friendly && Math.abs(b.x - p.cx) < 90 && Math.abs(b.y - p.cy) < 80);
       if (can && p.state !== 'dodge') { // knock it away, or get out from under it
         const d = can.x - p.cx;
@@ -204,18 +214,19 @@ export function playthrough(seed: number, o: Run = {}) {
       if (!near) return false;
       // The heavy round, when there is room to charge it at someone who can take it.
       if (has('breach') && near.hp >= 8 && side === p.facing && gap > 70 && gap < 330 && Math.abs(near.cy - p.cy) < 50 && p.state === 'move' && p.ammo >= (p.aim > 0 ? 2 : 3)) { if (!p.charged) keys.add('shoot'); return true; }
-      if (['charge', 'leap', 'slam'].includes(near.state) && gap < 75) { go(side); if (pulse) keys.add('dodge'); return true; }
-      if (near.w === 50 && near.state === 'tell' && near.t > 380 && gap < 80) { go(side); if (pulse) keys.add('dodge'); return true; }
-      if (gap < 40 && Math.abs(near.cy - p.cy) < 60) {
-        const guarded = near.w === 50 && near.state !== 'rest' && Math.sign(-dx) === near.facing;
-        if (guarded) { if (gap < 25) go(-side); } else { if (side !== p.facing) keys.add(side > 0 ? 'right' : 'left'); if (pulse) keys.add('attack'); }
+      if (is('Spitter') && near.state === 'tellPuff' && near.t > 220 && gap < 60) { go(-side); if (pulse) keys.add('dodge'); return true; }
+      if (['charge', 'leap', 'slam', 'bash'].includes(near.state) && gap < 75) { go(side); if (pulse) keys.add('dodge'); return true; }
+      if ((is('Brute') || is('Warden')) && near.state === 'tell' && near.t > (is('Brute') ? 380 : 250) && gap < 80) { go(side); if (pulse) keys.add('dodge'); return true; }
+      if (o.bombs && p.bombs > 0 && (guarded || is('Spitter')) && gap > 80 && gap < 180 && Math.abs(near.feet - feet) < 8 && !s.shots.some(b => b.kind === 'bottle') && tick - thrown > 160) { face(side); if (pulse && side === p.facing) { keys.add('bomb'); thrown = tick; } return true; }
+      if (gap < (p.hammer ? 62 : 40) && Math.abs(near.cy - p.cy) < 60) {
+        if (guarded && !p.hammer && !is('Warden')) { if (gap < 25) go(-side); } else { if (side !== p.facing) keys.add(side > 0 ? 'right' : 'left'); if (pulse) keys.add('attack'); }
         return true;
       }
-      if (gap < 230 && near.w !== 50 && p.ammo > 0 && Math.abs(near.cy - p.cy) < 30 && s.boss?.state !== 'charge') { if (side !== p.facing) keys.add(side > 0 ? 'right' : 'left'); if (pulse) keys.add('shoot'); return true; }
+      if (gap < (p.shotgun ? 110 : 230) && !guarded && p.ammo > 0 && Math.abs(near.cy - p.cy) < 30 && s.boss?.state !== 'charge') { if (side !== p.facing) keys.add(side > 0 ? 'right' : 'left'); if (pulse) keys.add('shoot'); return true; }
       // Close in on anyone standing on the same floor.
       if (gap < 260 && Math.abs(near.feet - feet) < 8) {
         for (let x = 24; x < Math.abs(dx); x += 24) if (!s.firmAt(p.cx + side * x, feet + 6)) return false;
-        if (near.w !== 50 || near.state === 'rest' || gap > 44) go(side);
+        if (!guarded || p.hammer || is('Warden') || gap > 44) go(side);
         return true;
       }
       return false;
@@ -228,7 +239,7 @@ export function playthrough(seed: number, o: Run = {}) {
       const { rivals } = s, far = (e: Enemy) => Math.hypot(e.cx - p.cx, e.cy - p.cy);
       const foe = rivals.find(e => e === foeCosts.id) ?? rivals.sort((a, b) => far(a) - far(b))[0]; // one at a time
       if (!foe) return keys;
-      if (foeCosts.id !== foe || Math.abs(foeCosts.at - foe.cx) > 60) foeCosts = { id: foe, at: foe.cx, map: pilot.costs(q => !q.wall && Math.abs(q.x - foe.cx) < 70 && Math.abs(q.y - foe.base) < 40) };
+      if (foeCosts.id !== foe || Math.abs(foeCosts.at - foe.cx) > 60 || Math.abs(foeCosts.base - foe.base) > 30) foeCosts = { id: foe, at: foe.cx, base: foe.base, map: pilot.costs(q => !q.wall && Math.abs(q.x - foe.cx) < 70 && Math.abs(q.y - foe.base) < 40) };
       return pilot.steer(p, foeCosts.map);
     }
 

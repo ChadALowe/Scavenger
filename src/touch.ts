@@ -10,12 +10,12 @@ interface Spot { x: number; y: number; r: number }
 interface Cut { x: number; y: number; w: number; h: number }
 type Dir = 'left' | 'right' | 'down';
 
-type Key = 'jump' | 'attack' | 'dodge' | 'shoot' | 'use' | 'pause';
+type Key = 'jump' | 'attack' | 'dodge' | 'shoot' | 'use' | 'swap' | 'bomb' | 'pause';
 /** Width in px of the drawing, the round part, the name it shows in the first area, and the sides with nothing between it and the edge of the screen. */
 const KEYS: Record<Key, { size: number; disc: string; name?: string; open?: ('right' | 'low' | 'top')[] }> = {
   jump: { size: 64, disc: 'big', name: 'Jump', open: ['right', 'low'] }, attack: { size: 64, disc: 'big', name: 'Attack', open: ['low'] },
   dodge: { size: 52, disc: 'mid', name: 'Dodge', open: ['right'] }, shoot: { size: 52, disc: 'mid', name: 'Shoot' },
-  use: { size: 52, disc: 'mid' }, pause: { size: 32, disc: 'small', open: ['right', 'top'] },
+  use: { size: 52, disc: 'mid' }, swap: { size: 44, disc: 'little', open: ['low'] }, bomb: { size: 44, disc: 'little' }, pause: { size: 32, disc: 'small', open: ['right', 'top'] },
 };
 type Part = Key | 'pad' | 'knob' | 'turn';
 const ALL = Object.keys(KEYS) as Key[];
@@ -42,6 +42,7 @@ export function arrange(w: number, h: number, safe: Safe, ratio: number) {
   const spot = (x: number, y: number, key: Key): Spot => ({ x: right - x * unit, y: low - y * unit, r: KEYS[key].size / 2 * unit });
   const keys: Record<Key, Spot> = {
     jump: spot(38, 36, 'jump'), attack: spot(110, 34, 'attack'), dodge: spot(34, 110, 'dodge'), shoot: spot(100, 104, 'shoot'), use: spot(66, 166, 'use'),
+    swap: spot(168, 30, 'swap'), bomb: spot(155, 86, 'bomb'),
     pause: { x: right - 16 * unit, y: Math.max(safe.top, 10) + 16 * unit, r: 16 * unit },
   };
   return { unit, keys, stick: { x: left + 56 * unit, y: low - 50 * unit, r: PAD / 2 * unit } };
@@ -55,13 +56,13 @@ export class Touch {
   private readonly cuts: Map<string, Cut>;
   private screen = ''; // the one everything is in place for
   private place!: ReturnType<typeof arrange>;
-  /** What each finger on the screen is doing. */
-  private readonly fingers = new Map<number, Key | 'stick' | 'menu' | 'nothing'>();
+  /** What each finger on the screen is doing. `held` ones were down before a menu opened or the screen changed; `spent` ones do nothing until they are lifted. */
+  private readonly fingers = new Map<number, Key | 'stick' | 'menu' | 'nothing' | 'held' | 'spent'>();
   private count = 0;             // fingers put down so far
   private at = { x: 0, y: 0 };   // the middle of the stick while in use
   private lean = { x: 0, y: 0 }; // where the thumb pushes it, -1 to 1
   private use = '';              // picture on the button that comes and goes
-  private useful = false;
+  private hidden = new Set<Key>(); // buttons that are of no use right now
   private held = 0;              // ms Attack has been held
 
   constructor(private s: GameScene) {
@@ -92,7 +93,7 @@ export class Touch {
     this.settle();
   }
 
-  /** Put everything in its place. Called again whenever the screen may have changed. If it has not, thumbs that are down stay in charge. */
+  /** Put everything in its place. Called again whenever the screen may have changed. */
   settle() {
     const safe = safeArea(), ratio = devicePixelRatio || 1, screen = [innerWidth, innerHeight, ratio, ...Object.values(safe)].join();
     if (screen === this.screen) return;
@@ -101,7 +102,7 @@ export class Touch {
     const { unit, keys } = this.place;
     for (const [part, el] of this.parts) if (part !== 'turn') el.style.width = el.style.height = `${el.width * unit}px`;
     for (const k of ALL) this.put(k, keys[k].x, keys[k].y);
-    this.release();
+    this.park();
   }
 
   // --- fingers -----------------------------------------------------------------
@@ -113,7 +114,7 @@ export class Touch {
     controls.by = 'touch';
     const { clientX: x, clientY: y, pointerId: id } = e;
     if (this.s.screen) { this.fingers.set(id, known ? 'menu' : 'nothing'); controls.point(x, y, this.s.game.canvas); return; }
-    const key = this.near(x, y, 1.35, this.useful ? ALL : ALL.filter(k => k !== 'use'));
+    const key = this.near(x, y, 1.35, ALL.filter(k => !this.hidden.has(k)));
     if (key) this.press(id, key);
     else if (x < innerWidth / 2) this.grab(id, x, y);
     else this.fingers.set(id, 'nothing');
@@ -121,14 +122,16 @@ export class Touch {
   }
   private move(e: PointerEvent) {
     const hold = this.fingers.get(e.pointerId), { clientX: x, clientY: y } = e;
-    if (!hold) return;
-    if (hold === 'menu' && this.s.screen) { controls.point(x, y, this.s.game.canvas); return; }
-    if (hold === 'stick') this.tilt(x, y);
-    else if (hold !== 'pause' && hold !== 'use') {
+    if (!hold || hold === 'spent') return;
+    if (this.s.screen) { if (hold === 'menu') controls.point(x, y, this.s.game.canvas); return; }
+    if (hold === 'menu' || hold === 'held') { // still down now that the game goes on: a left thumb steers again, a right one has to press anew
+      if (x < innerWidth / 2) this.grab(e.pointerId, x, y); else this.fingers.set(e.pointerId, 'spent');
+    } else if (hold === 'stick') this.tilt(x, y);
+    else if (hold === 'nothing' || SLIDE.includes(hold)) {
       // A thumb may slide from one button to the next, but has to leave the first clearly, so that a long press does not slip.
       const next = this.near(x, y, 0.85, SLIDE);
       if (next && next !== hold) this.press(e.pointerId, next);
-      else if (hold !== 'nothing' && hold !== 'menu' && !this.near(x, y, 1.8, [hold])) this.fingers.set(e.pointerId, 'nothing');
+      else if (hold !== 'nothing' && !this.near(x, y, 1.8, [hold])) this.fingers.set(e.pointerId, 'nothing');
     }
     this.tell();
   }
@@ -140,6 +143,11 @@ export class Touch {
     if (hold === 'menu' && done) { controls.point(e.clientX, e.clientY, this.s.game.canvas); controls.menu.push('click'); }
   }
   release() { this.fingers.clear(); this.tell(); }
+  /** Fingers that are down stop pressing, but are not forgotten. */
+  private park() {
+    for (const [id, hold] of this.fingers) if (hold !== 'menu' && hold !== 'spent') this.fingers.set(id, 'held');
+    this.tell();
+  }
 
   /** The button under a finger. Fingers are thick, so up to `wide` times its size counts, and all of the way out to the edge of the screen. */
   private near(x: number, y: number, wide: number, keys: Key[]) {
@@ -179,7 +187,7 @@ export class Touch {
       if (hold === 'stick') {
         if (Math.abs(x) > 0.3 && Math.abs(x) > Math.abs(y) * 0.4) touched.add(x < 0 ? 'left' : 'right');
         if (y > 0.6 && y > Math.abs(x) * 0.9) touched.add('down');
-      } else if (hold !== 'menu' && hold !== 'nothing' && hold !== 'pause') touched.add(hold satisfies Action);
+      } else if (!['menu', 'nothing', 'pause', 'held', 'spent'].includes(hold)) touched.add(hold as Action);
     }
   }
 
@@ -189,19 +197,21 @@ export class Touch {
     const { s, lean } = this, p = s.player, on = controls.by === 'touch' && !s.screen && !s.photo;
     this.root.classList.toggle('on', on);
     this.draw('turn', [`turn${Math.min(2, Math.floor(performance.now() / 450) % 4)}`]);
-    if (!on) { if ([...this.fingers.values()].some(h => h !== 'menu')) this.release(); return; }
+    if (!on) { this.park(); return; }
     const holds = new Set(this.fingers.values());
     // Tapping fast on glass is tiring, so holding Attack goes on swinging.
     this.held = holds.has('attack') ? this.held + ms : 0;
     if (this.held > 250) controls.tap('attack');
 
-    const use = s.bench ? 'i-bench' : p.kits > 0 && p.grounded && p.hp <= s.stats.maxHp - 2 ? 'i-kit' : '';
-    this.useful = !!use;
+    const use = s.bench ? 'i-bench' : s.note ? 'i-note' : p.kits > 0 && p.grounded && p.hp <= s.stats.maxHp - 2 ? 'i-kit' : '';
     if (use) this.use = use; // it keeps its picture while it fades away
-    this.parts.get('use')!.classList.toggle('off', !use);
+    const shown: Partial<Record<Key, boolean>> = { use: !!use, swap: s.owns('hammer') || s.owns('shotgun'), bomb: s.owns('bombs') };
+    this.hidden = new Set(ALL.filter(k => shown[k] === false));
+    const looks: Partial<Record<Key, string>> = { use: this.use, attack: p.hammer ? 'i-hammer' : 'i-attack', shoot: p.shotgun ? 'i-shotgun' : 'i-shoot' };
     for (const k of ALL) {
       const { disc, name } = KEYS[k], down = holds.has(k);
-      this.draw(k, [down ? `${disc}-on` : disc, k === 'use' ? this.use : `i-${k}`], s.save.camps.length ? '' : name, k === 'shoot' && !p.ammo, down);
+      this.draw(k, [down ? `${disc}-on` : disc, looks[k] ?? `i-${k}`], s.save.camps.length ? '' : name, k === 'shoot' && !p.ammo || k === 'bomb' && !p.bombs, down);
+      this.parts.get(k)!.classList.toggle('off', this.hidden.has(k));
       this.parts.get(k)!.classList.toggle('down', down);
     }
     const steer = holds.has('stick'), { unit, stick } = this.place, at = steer ? this.at : stick, far = steer ? 17 * unit : 0; // the knob stays inside its ring

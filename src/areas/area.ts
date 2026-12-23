@@ -1,7 +1,9 @@
 import type { Box } from '../geom';
+import type { Gear } from '../weapons';
+import type { Call, NoteId } from '../story';
 
-export type Kind = 'hound' | 'scavenger' | 'brute' | 'magpie';
-/** Enemy: kind, x, floor y, and the stretch of floor it never leaves. A magpie hovers over that floor. */
+export type Kind = 'hound' | 'scavenger' | 'brute' | 'magpie' | 'warden' | 'crawler' | 'spitter';
+/** Enemy: kind, x, floor y, and the stretch of floor it never leaves. A magpie hovers over that floor, a crawler hangs from the ceiling above it. */
 export type Spawn = [kind: Kind, x: number, floor: number, from: number, to: number];
 /** A decoration: picture name, x of its middle, floor y. `hang`: y is its top edge instead. `flicker`: a second picture it jumps to now and then, such as a lamp going out. */
 export type Prop = [name: string, x: number, floor: number, how?: { flip?: boolean; depth?: number; hang?: boolean; flicker?: string }];
@@ -58,6 +60,12 @@ export interface Area {
   cracked?: Box[];
   scrap?: [x: number, y: number, amount: number][];
   camps?: [x: number, floor: number][];
+  /** Weapons to find. */
+  gear?: [id: Gear, x: number, floor: number][];
+  /** Notes to read. `wall`: pinned to a wall, and y is the middle of the paper. What they say is in story.ts. */
+  notes?: [id: NoteId, x: number, y: number, how?: 'wall'][];
+  /** What the voice on the radio says when the hero first steps into a box. */
+  calls?: [id: Call, at: Box][];
   spawns?: Spawn[];
   fights?: Fight[];
   /** The first time the hero steps into `at`, the boss walks past in the distance: its feet on row `floor`, behind backdrop number `behind`. */

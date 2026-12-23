@@ -9,7 +9,7 @@ import { AREAS, WORLD, type Placed } from './level';
 const COLS = 8, ROW = { fill: 0, top: 1, under: 2, edges: 3, hanging: 4, decals: 5, top2: 6, fill2: 7, platform: 8 };
 const url = (f: string) => `${import.meta.env.BASE_URL}art/${f}`;
 const TILE_SHEETS = [...new Set(AREAS.map(a => a.look.tiles))];
-const PROP_SHEETS = [...new Set(['kit', 'ui', 'touch', ...AREAS.flatMap(a => a.look.sheets ?? [])])];
+const PROP_SHEETS = [...new Set(['kit', 'ui', 'touch', 'marks', ...AREAS.flatMap(a => a.look.sheets ?? [])])];
 const PICTURES = [...new Set(AREAS.flatMap(a => [...a.look.backdrops.map(b => b.image), ...a.look.pictures ?? []]))];
 
 export function loadScenery(s: Phaser.Scene) {

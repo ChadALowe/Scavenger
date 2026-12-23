@@ -271,8 +271,143 @@ local function turnarrow(im, from, to, bright) -- a piece of a circle with a poi
   each(h, function(x, y) if L.solid(h, x, y) and not L.solid(im, x, y) then L.px(im, x, y, L.at(h, x, y)) end end)
 end
 
+-- Icons for the new weapons, and for reading and closing notes. They are the weapons drawn in kit.lua, with fewer tones.
+-- Lays picture b over im, with a dark gap only where it covers something.
+local function over(im, b)
+  local line = b:clone(); L.outline(line, INK)
+  each(im, function(x, y) if L.solid(b, x, y) or (L.solid(line, x, y) and L.solid(im, x, y)) then L.px(im, x, y, L.at(line, x, y)) end end)
+end
+local function hammer(im) -- coming down, with the cut it leaves in the air
+  each(im, function(x, y)
+    local px, py = x + 0.5 - 2, 30 - y - 0.5
+    local d, g = math.sqrt(px * px + py * py), math.deg(math.atan(py, px))
+    for _, k in ipairs{{28.6, 93, 58, 5.4}, {20, 90, 52, 3.4}} do -- radius, tail, head, width
+      local t = (g - k[2]) / (k[3] - k[2])
+      if t > 0 and t < 1 then local w = k[4] * t ^ 0.6
+        if d < k[1] and d > k[1] - w then L.px(im, x, y, k[1] - d < w * 0.45 and TE[6] or TE[5]) end end
+    end
+  end)
+  local b = Image(32, 32, ColorMode.RGB)
+  along(b, 21.5, 10.5, 225, function(u, v) -- u runs from the head to the hand, v from the striking side to the other
+    if u > -5 and u < 5 then
+      if math.abs(v) > 5.6 and math.abs(v) < 8.8 then return v > 0 and (v > 7.2 and SE[6] or SE[5]) or v < -7.2 and SE[4] or SE[5] end
+      if math.abs(v) < 5.6 and math.abs(u) < 4.4 then return u < -2 and TE[5] or u < 2 and TE[4] or TE[3] end
+    end
+    if u >= 5 and u < 7 and math.abs(v) < 2.6 then return v < 0 and GL[1] or RU[4] end
+    if u >= 7 and u < 26.5 and math.abs(v) < 1.7 then
+      if u > 15 and u < 25 then return v < 0 and CO[math.floor(u) % 3 == 0 and 5 or 6] or CO[4] end
+      return v < 0 and SE[6] or SE[4]
+    end
+  end)
+  L.stamp(b, {".rrr.", "r.g.R", "rgygR", "r.g.R", ".RRR."}, {r = RE[4], R = RE[3], g = TE[2], y = GL[2]}, 19, 8)
+  over(im, b)
+end
+-- Letters for pictures set pixel by pixel: 1-6 steel, q-u rust, A-F coat, g-l teal, w-z red, M-R moss, + and * brass and flame, K ink
+local KEY = {K = INK, ["+"] = GL[1], ["*"] = GL[2]}
+for letters, ramp in pairs{["123456"] = SE, qrstu = RU, ABCDEF = CO, ghijkl = TE, wxyz = RE, MNOPQR = MO} do for i = 1, #letters do KEY[letters:sub(i, i)] = ramp[i] end end
+
+local function shotgun(im) -- two fat barrels, a lock, a wooden stock
+  L.poly(im, {{8,8},{8,19},{7,22},{8.6,29},{1,29},{1.6,21},{4.4,13}}, function(_, y, t) return y == 28 and CO[6] or y > 19 and y < 24 and CO[t < 0.4 and 6 or t < 0.75 and 5 or 4] or RU[t < 0.4 and 5 or t < 0.75 and 4 or 3] end)
+  L.poly(im, {{14,20},{26,20},{23,24},{15.4,24}}, function(_, y) return RU[y < 22 and 5 or y < 23 and 4 or 3] end) -- wood under the barrels
+  L.rect(im, 12, 20, 18, 1, INK)
+  L.rect(im, 22, 4, 3, 2, TE[5]) -- sight
+  for y = 6, 13, 7 do -- barrels
+    for i, c in ipairs{6, 6, 5, 5, 4, 3} do L.rect(im, 13, y + i - 1, 17, 1, SE[c]) end
+    L.rect(im, 18, y, 2, 6, RU[4]); L.rect(im, 18, y, 2, 2, RU[5]); L.rect(im, 23, y, 1, 6, SE[3])
+    L.rect(im, 24, y, 6, 6, SE[6]); L.rect(im, 24, y + 4, 6, 2, SE[4]); L.rect(im, 30, y + 1, 1, 4, SE[5]); L.rect(im, 26, y + 2, 4, 2, INK); L.rect(im, 27, y + 1, 2, 4, INK) -- muzzle
+  end
+  L.rect(im, 13, 12, 17, 1, INK)
+  bevel(im, 8, 6, 5, 14, SE[4], SE[6], SE[3]); L.rect(im, 8, 7, 1, 12, SE[5]); L.rect(im, 9, 11, 3, 3, GL[1]); L.rect(im, 9, 11, 2, 2, GL[2]) -- lock
+  L.rect(im, 7, 3, 2, 3, SE[5]); L.rect(im, 5, 2, 3, 2, SE[6]) -- cock
+  L.rect(im, 9, 20, 1, 3, SE[5]); L.rect(im, 10, 23, 3, 1, SE[4]); L.rect(im, 13, 20, 1, 3, SE[4]) -- trigger guard
+end
+local function swap(im) -- hammer out, blade in: two arrows chase each other round them
+  for k = 0, 1 do
+    local b = Image(32, 32, ColorMode.RGB)
+    each(b, function(x, y, d, _, _, dx, dy)
+      if k == 1 then dx, dy = -dx, -dy end
+      local t = math.deg(math.atan(-dy, dx))
+      if d < 15 and d > 12 and t > 62 and t < 142 then L.px(b, x, y, d > 13.6 and TE[6] or TE[5]) end
+    end)
+    local function P(x, y) return k == 0 and {16 + x, 16 - y} or {16 - x, 16 + y} end
+    L.poly(b, {P(5.4, 15.2), P(5.4, 8.6), P(12.4, 8.2)}, function() return k == 0 and TE[6] or TE[5] end)
+    over(im, b)
+  end
+  L.stamp(im, {
+    "66.......54",
+    "665kkjji554",
+    "665kzzyi554",
+    "665z*+yi554",
+    "665z++yi554",
+    "665jyyii554",
+    "665jjiii554",
+    "66..tut..54",
+    "....654....",
+    "....654....",
+    "....FED....",
+    "....FFD....",
+    "....FED....",
+    "....FFD....",
+    "....654...."}, KEY, 4, 9)
+  L.stamp(im, {
+    "....66.",
+    "...666.",
+    "..5666.",
+    ".55666.",
+    ".53666.",
+    ".53666.",
+    ".5t666.",
+    ".5t66..",
+    ".53666.",
+    ".53666.",
+    "5555554",
+    "..uts..",
+    "..uts..",
+    "..uts..",
+    "..554.."}, KEY, 19, 9)
+end
+local function bomb(im) -- a bottle with a burning rag
+  along(im, 9.625, 29.35, 63.435, function(u, v)
+    local r = u < 0 and 0 or u < 1 and 4 or u < 7.8 and 5 or u < 9.8 and L.lerp(5, 2.2, (u - 7.8) / 2) or u < 15.4 and 2.2 or u < 17 and 2.9 or 0
+    if math.abs(v) >= r then return end
+    if u > 15.4 then return MO[v > 0 and 6 or 5] end
+    if v > 1.6 and v < 3.2 and u > 1.6 and u < 7.8 then return SE[6] end
+    return MO[v > r * 0.2 and 5 or v > -r * 0.5 and 4 or 3]
+  end)
+  local f = Image(32, 32, ColorMode.RGB)
+  L.stamp(f, {
+    "..............",
+    "........*.....",
+    "..*....***..*.",
+    "..**..****.**.",
+    "..***.*******.",
+    "...**********.",
+    "..***********+",
+    ".+****66*****+",
+    ".+***6666***+.",
+    "..+**6666**++.",
+    "..+++6666+++..",
+    "..56566666....",
+    ".56...5665....",
+    ".56...........",
+    ".5F...........",
+    "..5..........."}, KEY, 12, 0)
+  over(im, f)
+end
+local function note(im) -- a torn page
+  L.poly(im, {{6,2},{19,2},{26,9},{26,28},{23,30},{20,28},{17,30},{14,28.4},{11,30},{8,28.6},{6,30}}, function(x, y) return x == 25 and SE[5] or SE[6] end)
+  L.poly(im, {{19,2},{26,9},{19,9}}, function(x, y) return SE[4] end); L.rect(im, 19, 9, 7, 1, SE[5])
+  L.rect(im, 9, 7, 7, 2, SE[3]); for i, w in ipairs{13, 11, 13, 12, 6} do L.rect(im, 9, 9 + i * 3, w, 1, SE[3]) end
+end
+local function tick(im) -- cut from thick plate
+  local pts = {{3,14.5},{7.5,10},{13,15.5},{25,3.5},{29.5,8},{13,24.5}}
+  local low = {}; for i, p in ipairs(pts) do low[i] = {p[1], p[2] + 3} end
+  L.poly(im, low, function(x) return x < 13 and SE[4] or SE[3] end)
+  L.poly(im, pts, function(x, y) return x < 13 and SE[5] or SE[6] end)
+end
+
 local function touch()
-  local s = sheet("touch", 384, 288)
+  local s = sheet("touch", 384, 384)
   s.add("pad", 92, 92, function(im) pad(im, false) end)
   s.add("pad-on", 92, 92, function(im) pad(im, true) end)
   for _, k in ipairs{"left", "right", "down"} do s.add("pad-" .. k, 92, 92, function(im) padlit(im, k) end) end
@@ -286,6 +421,9 @@ local function touch()
   s.add("knob-on", 40, 40, function(im) knob(im, true) end)
   for _, i in ipairs{{"i-jump", jump}, {"i-attack", attack}, {"i-shoot", shoot}, {"i-dodge", dodge}, {"i-bench", bench}, {"i-kit", kit}} do s.add(i[1], 32, 32, icon(i[2])) end
   s.add("i-pause", 16, 16, icon(pause))
+  -- For the new weapons and for notes
+  for _, on in ipairs{false, true} do s.add("little" .. (on and "-on" or ""), 44, 44, function(im) port(im, {rim = 4, bolts = 4, salt = 41, on = on}) end) end
+  for _, i in ipairs{{"i-hammer", hammer}, {"i-shotgun", shotgun}, {"i-bomb", bomb}, {"i-swap", swap}, {"i-note", note}, {"i-ok", tick}} do s.add(i[1], 32, 32, icon(i[2])) end
   s.save()
 end
 

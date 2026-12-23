@@ -6,6 +6,8 @@ export const scrapyard: Area = {
   solids: [[0, 14, 30, 20], [28, 0, 2, 14]],
   camps: [[3, 14]],
   crates: [[1.1, 14], [6, 14]],
+  notes: [['yard', 6.9, 14]],
+  calls: [['yard', [0, 6, 6, 9]]],
   look: {
     tiles: 'street-tiles', sheets: ['street-props'], pictures: ['street-yard', 'street-gate'], window: [0, 14], reach: [3, 0], // the open top of the steam shaft
     backdrops: [
@@ -19,6 +21,7 @@ export const scrapyard: Area = {
     props: [
       ['street-yard', 18, 14, { depth: -1.6 }], ['street-gate', 7.3125, 14, { depth: 0.4 }],
       ['sign', 1.3, 14], ['tyres', 5.6, 14],
+      ['m-lost', 4, 15.625, { depth: 1.16 }], ['m-sign', 25.5, 15.75, { depth: 1.16 }],
     ],
   },
 };

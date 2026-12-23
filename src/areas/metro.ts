@@ -16,13 +16,17 @@ export const metro: Area = {
   spawns: [
     ['hound', 26, 24, 24.2, 28.8],
     ['scavenger', 40, 22, 37.2, 41.8],
+    ['crawler', 45.5, 14, 42.2, 49.8], // in the ticket office
   ],
   crates: [[19, 24], [33, 24], [34, 24], [35, 24], [43.5, 14], [45, 14]],
   scrap: [
     [8, 24, 1], [9, 24, 1], [10, 24, 1], [14.6, 22.6, 1], [15.5, 22, 1], [16.4, 22.6, 1], [22, 22, 1], [23, 22, 1], [29.6, 22.6, 1], [30.5, 22, 1], [31.4, 22.6, 1],
-    [53.5, 20.5, 1], [53.5, 18, 1], [53.5, 15.5, 1], [47, 14, 25],
+    [53.5, 20.5, 1], [53.5, 18, 1], [53.5, 15.5, 1], [48.4, 14, 25],
   ],
   secrets: [[42, 10, 8, 4]],
+  gear: [['hammer', 46.6, 14]],
+  notes: [['rota', 11.6, 24], ['hammer', 42.9, 12.6, 'wall']],
+  calls: [['hello', [44, 18, 6, 6]]],
   hints: [
     [5, 20.4, 'Move: A D or arrows\nJump: Space (hold = higher)', 'Move: Stick\nJump: A (hold = higher)', 'Move: slide your left thumb\nJump: hold = higher'],
     [13, 20.4, 'Jump the water'],
@@ -45,6 +49,7 @@ export const metro: Area = {
     props: [
       ...[8, 25.5, 35, 46].map((x): Prop => ['lamp', x, 17, { hang: true, depth: 1.5 }]),
       ['bench', 10.6, 24], ['bench', 43.6, 24],
+      ['m-beds', 39.5, 23.75, { depth: 1.16 }], ['m-days', 32.75, 26.625, { depth: 1.16 }], ['m-knock', 49.75, 16.25, { depth: 1.16 }],
     ],
     lights: [['warm', 8, 18.44], ['warm', 25.5, 18.44], ['warm', 35, 18.44], ['warm', 46, 18.44], ['cold', 15.5, 17, 2], ['cold', 30.5, 17, 2]],
   },

@@ -3,8 +3,9 @@ import { addProp } from './scenery';
 
 /** Where each character's feet (or a shot's centre) sit inside its animation canvas, as a fraction. */
 const ORIGIN = {
-  hero: [80 / 176, 100 / 112], hound: [50 / 104, 52 / 60], scavenger: [52 / 128, 78 / 88],
-  brute: [100 / 224, 124 / 136], boss: [118 / 240, 160 / 176], magpie: [40 / 80, 42 / 64], shots: [0.5, 0.5], fx: [0.5, 0.5],
+  hero: [80 / 176, 100 / 112], 'hero-hammer': [80 / 176, 100 / 112], hound: [50 / 104, 52 / 60], scavenger: [52 / 128, 78 / 88],
+  brute: [100 / 224, 124 / 136], boss: [118 / 240, 160 / 176], magpie: [40 / 80, 42 / 64], warden: [56 / 136, 88 / 100], crawler: [64 / 128, 64 / 88], spitter: [64 / 128, 96 / 108],
+  shots: [0.5, 0.5], fx: [0.5, 0.5], spores: [52 / 104, 46 / 88], thrown: [0.5, 0.5], fire: [76 / 152, 92 / 104],
 } as const;
 export type Sheet = keyof typeof ORIGIN;
 const url = (f: string) => `${import.meta.env.BASE_URL}art/${f}`;
@@ -24,9 +25,10 @@ function frameName(s: Phaser.Scene, key: Sheet, [tag, at]: Pose) {
 export function addSprite(s: Phaser.Scene, key: Sheet, pose: Pose, depth: number) {
   return s.add.image(0, 0, key, frameName(s, key, pose)).setDepth(depth);
 }
-/** Show a pose with the character's feet at (x, y). Art faces right; facing < 0 mirrors it. */
-export function setPose(img: Phaser.GameObjects.Image, pose: Pose, x: number, y: number, facing: number) {
-  const key = img.texture.key as Sheet, [ox, oy] = ORIGIN[key];
+/** Show a pose with the character's feet at (x, y). Art faces right; facing < 0 mirrors it. Another sheet changes what is worn or held. */
+export function setPose(img: Phaser.GameObjects.Image, pose: Pose, x: number, y: number, facing: number, key = img.texture.key as Sheet) {
+  const [ox, oy] = ORIGIN[key];
+  if (key !== img.texture.key) img.setTexture(key);
   img.setFrame(frameName(img.scene, key, pose)).setPosition(Math.round(x), Math.round(y)).setFlipX(facing < 0).setOrigin(facing < 0 ? 1 - ox : ox, oy);
 }
 /** Solid colour over the whole sprite for a hit flash, or back to normal (optionally tinted). */

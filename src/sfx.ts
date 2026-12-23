@@ -12,9 +12,12 @@ export const isMuted = () => muted;
 /** A press on a gamepad is not enough for some browsers. */
 export const isBlocked = () => ctx?.state === 'suspended';
 
+const last = new Map<string, number>(); // when each tone was played: eight pellets that hit at once make one sound
 function tone(type: OscillatorType, from: number, to: number, ms: number, vol: number) {
   if (!ctx || muted || ctx.state !== 'running') return;
-  const t = ctx.currentTime, end = t + ms / 1000;
+  const t = ctx.currentTime, end = t + ms / 1000, key = type + from;
+  if (t - (last.get(key) ?? -1) < 0.02) return;
+  last.set(key, t);
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type;
   o.frequency.setValueAtTime(from, t);
@@ -43,6 +46,18 @@ export const sfx = {
   close: () => tone('triangle', 900, 1500, 110, 0.05),
   beep: () => tone('square', 1150, 1150, 40, 0.03),
   splash: () => tone('triangle', 260, 90, 160, 0.07),
+  crack: () => { tone('square', 1500, 300, 120, 0.06); tone('sawtooth', 210, 60, 200, 0.1); },
+  spit: () => { tone('triangle', 180, 620, 90, 0.08); tone('sawtooth', 420, 120, 150, 0.04); },
+  puff: () => tone('triangle', 240, 80, 260, 0.05),
+  swap: () => { tone('square', 700, 900, 45, 0.03); tone('triangle', 300, 520, 90, 0.05); },
+  heave: () => tone('triangle', 260, 70, 200, 0.1),
+  slam: () => { tone('sawtooth', 120, 30, 260, 0.15); tone('square', 420, 90, 70, 0.05); },
+  scatter: () => { tone('sawtooth', 300, 40, 220, 0.14); tone('square', 1300, 160, 70, 0.05); },
+  radio: () => { tone('square', 1800, 2600, 60, 0.012); tone('sawtooth', 2400, 1700, 130, 0.01); },
+  voice: () => tone('triangle', 330 + Math.random() * 130, 300 + Math.random() * 120, 45, 0.025),
+  paper: () => { tone('square', 2900, 1900, 50, 0.012); tone('triangle', 700, 520, 70, 0.04); },
+  toss: () => tone('triangle', 340, 640, 120, 0.06),
+  glass: () => { tone('square', 2100, 900, 90, 0.04); tone('sawtooth', 520, 70, 340, 0.1); },
   camp: () => { tone('triangle', 330, 660, 300, 0.09); },
   scrap: () => tone('triangle', 880 + Math.random() * 260, 1500, 60, 0.045),
   crate: () => { tone('square', 210, 70, 90, 0.08); tone('sawtooth', 480, 120, 70, 0.05); },

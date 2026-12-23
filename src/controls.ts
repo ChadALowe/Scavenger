@@ -1,7 +1,7 @@
 import { wake } from './sfx';
 import { POCKET } from './view';
 
-const ACTIONS = ['left', 'right', 'down', 'jump', 'attack', 'shoot', 'dodge', 'use'] as const;
+const ACTIONS = ['left', 'right', 'down', 'jump', 'attack', 'shoot', 'dodge', 'use', 'swap', 'bomb'] as const;
 export type Action = typeof ACTIONS[number];
 const KEYS: Record<string, Action> = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'down', ArrowDown: 'down',
@@ -9,10 +9,10 @@ const KEYS: Record<string, Action> = {
   KeyJ: 'attack', KeyX: 'attack', Mouse0: 'attack',
   KeyK: 'shoot', KeyC: 'shoot', Mouse2: 'shoot',
   KeyL: 'dodge', ShiftLeft: 'dodge', ShiftRight: 'dodge',
-  KeyE: 'use', Enter: 'use',
+  KeyE: 'use', Enter: 'use', KeyQ: 'swap', KeyG: 'bomb', Mouse1: 'bomb', // and the wheel swaps
 };
 const PAD: Record<number, Action> = {
-  0: 'jump', 1: 'dodge', 2: 'attack', 3: 'shoot', 5: 'dodge', 7: 'shoot', 12: 'use', 13: 'down', 14: 'left', 15: 'right',
+  0: 'jump', 1: 'dodge', 2: 'attack', 3: 'shoot', 4: 'swap', 5: 'dodge', 6: 'bomb', 7: 'shoot', 12: 'use', 13: 'down', 14: 'left', 15: 'right',
 };
 export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'click' | 'pause';
 const MENU: Record<string, MenuKey> = {
@@ -67,6 +67,7 @@ class Controls {
     addEventListener('mousedown', e => {
       if ((e.target as Element).tagName !== 'CANVAS') return;
       this.by = 'keys';
+      if (e.button === 1) e.preventDefault(); // or the browser starts to scroll
       press('Mouse' + e.button);
       if (e.button === 0) this.menu.push('click');
     });
@@ -75,6 +76,11 @@ class Controls {
       if (c.tagName === 'CANVAS') this.point(e.clientX, e.clientY, c);
     });
     addEventListener('mouseup', e => this.down.delete('Mouse' + e.button));
+    let rolled = -Infinity; // one turn of the wheel is many events
+    addEventListener('wheel', e => {
+      if ((e.target as Element).tagName === 'CANVAS' && e.timeStamp - rolled > 200) this.tap('swap');
+      rolled = e.timeStamp;
+    }, { passive: true });
     addEventListener('contextmenu', e => { if ((e.target as Element).tagName === 'CANVAS') e.preventDefault(); });
     addEventListener('blur', () => this.down.clear());
   }
@@ -125,7 +131,9 @@ class Controls {
     if (a === 'jump' && this.by === 'touch') { this.hop = HOP; this.held.jump = true; }
     return true;
   }
-  clear() { for (const a of ACTIONS) this.age[a] = Infinity; this.menu = []; this.hop = 0; }
+  /** Whatever was pressed so far no longer counts. */
+  forget() { for (const a of ACTIONS) this.age[a] = Infinity; this.hop = 0; }
+  clear() { this.forget(); this.menu = []; }
   get axis() { return Number(this.held.right) - Number(this.held.left); }
 }
 export const controls = new Controls();

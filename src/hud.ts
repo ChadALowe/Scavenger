@@ -8,6 +8,7 @@ import { addProp } from './scenery';
 import { INK, label, pinned } from './text';
 import { UPGRADES, priceOf } from './upgrades';
 import { isBlocked, isMuted } from './sfx';
+import { BOMBS } from './weapons';
 
 type Img = Phaser.GameObjects.Image;
 type Txt = Phaser.GameObjects.BitmapText;
@@ -18,6 +19,8 @@ export class Hud {
   private readonly fixed: Img[];
   private ammo: Img[] = [];
   private kits: Img[] = [];
+  private bombs: Img[] = [];
+  private readonly arms: Img[]; // what the hero holds
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly count: Txt;
   private readonly plus: Txt;
@@ -42,6 +45,7 @@ export class Hud {
     this.g = s.add.graphics().setDepth(10.5).setScrollFactor(0);
     const pic = (name: string, x: number, y: number) => addProp(s, name, x, y).setOrigin(0).setScrollFactor(0).setDepth(11);
     this.fixed = [pic('scrap', 0, 7)];
+    this.arms = [pic('w-blade', 0, 35), pic('w-pistol', 0, 35)];
     this.count = pinned(s, 0, 9, '0', 'text', INK.bright).setOrigin(1, 0);
     this.plus = pinned(s, 0, 21, '', 'text', INK.gold).setOrigin(1, 0);
     this.card = {
@@ -81,7 +85,7 @@ export class Hud {
 
   /** Until the next draw. */
   hide() {
-    const all = [...this.hp, ...this.ammo, ...this.kits, this.count, this.plus, this.card.main, this.card.sub, ...this.card.rules, this.boss.frame, this.boss.name, ...Object.values(this.prompt), ...Object.values(this.mend), this.quiet, this.veil, this.died, ...this.fixed];
+    const all = [...this.hp, ...this.ammo, ...this.kits, ...this.bombs, ...this.arms, this.count, this.plus, this.card.main, this.card.sub, ...this.card.rules, this.boss.frame, this.boss.name, ...Object.values(this.prompt), ...Object.values(this.mend), this.quiet, this.veil, this.died, ...this.fixed];
     this.g.clear();
     for (const o of all) o.setVisible(false);
   }
@@ -105,8 +109,13 @@ export class Hud {
     row(this.ammo, s.stats.maxAmmo, 10 + left, 22, 6);
     row(this.kits, s.stats.kits, 14 + left + s.stats.maxHp * 11, 8, 13);
     this.kits.forEach((o, i) => o.setFrame(i < p.kits ? 'kit-on' : 'kit-off'));
+    // Once there is a choice: the weapons in hand, and firebombs
+    const choice = s.owns('hammer') || s.owns('shotgun');
+    this.arms.forEach((o, i) => o.setFrame(i ? (p.shotgun ? 'w-shotgun' : 'w-pistol') : p.hammer ? 'w-hammer' : 'w-blade').setX(9 + left + i * 34).setVisible(choice));
+    row(this.bombs, s.owns('bombs') ? BOMBS.most : 0, left + (choice ? 80 : 10), 35, 12);
+    this.bombs.forEach((o, i) => o.setFrame(i < p.bombs ? 'bomb-on' : 'bomb-off'));
     // Badly hurt, with a kit to spare: say which button it is. The on-screen one shows up by itself.
-    const x = 23 + left + s.stats.maxHp * 11 + s.stats.kits * 13, hurt = p.kits > 0 && p.hp <= 3 && !dead && !s.bench && !s.screen && by !== 'touch';
+    const x = 23 + left + s.stats.maxHp * 11 + s.stats.kits * 13, hurt = p.kits > 0 && p.hp <= 3 && !dead && !s.bench && !s.note && !s.screen && by !== 'touch';
     this.mend.key.setX(x).setVisible(hurt); this.mend.letter.setText(by === 'pad' ? '+' : 'E').setX(x + 1).setVisible(hurt);
     this.quietFor = by === 'pad' && isBlocked() && !isMuted() ? this.quietFor + dt : 0; // some browsers want a key or a click first
     this.quiet.setVisible(this.quietFor > 600);
@@ -138,13 +147,13 @@ export class Hud {
       g.fillStyle(0x0b0d10).fillRect(x + all / 2, y, 1, 6); // it gets angry at half health
     }
 
-    // Button hint over a camp's workbench
-    const { key, letter, text } = this.prompt, at = s.bench;
+    // Button hint over a camp's workbench or a note
+    const { key, letter, text } = this.prompt, at = s.bench ?? s.note;
     for (const o of [key, letter]) o.setVisible(!!at && !s.screen && by !== 'touch');
     text.setVisible(!!at && !s.screen);
     if (at) {
       const x = Math.round(at.x), y = Math.round(at.y - 74 + Math.sin(s.clock / 260) * 1.4);
-      key.setPosition(x - 32, y); letter.setText(by === 'pad' ? '+' : 'E').setPosition(x - 31, y); text.setText(UPGRADES.some(u => (priceOf(u, s.save.upgrades) ?? Infinity) <= scrap) ? 'Build an upgrade' : 'Workbench'); text.setPosition(by === 'touch' ? x - Math.round(text.width / 2) : x - 21, y);
+      key.setPosition(x - 32, y); letter.setText(by === 'pad' ? '+' : 'E').setPosition(x - 31, y); text.setText(s.note ? 'Read' : UPGRADES.some(u => (priceOf(u, s.save.upgrades) ?? Infinity) <= scrap) ? 'Build an upgrade' : 'Workbench'); text.setPosition(by === 'touch' ? x - Math.round(text.width / 2) : x - 21, y);
     }
 
     this.veil.setAlpha(Math.round(this.fade * 6) / 6).setVisible(this.fade > 0.05);

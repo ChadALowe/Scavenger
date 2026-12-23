@@ -2,8 +2,10 @@ import type Phaser from 'phaser';
 import type { GameScene } from './scene';
 import { controls } from './controls';
 import { COMBO, T, type Swing } from './tuning';
+import { BOMBS, HAMMER, SCATTER, type Gear } from './weapons';
 import { HERO, Mover, type State } from './mover';
 import { approach, hits, type Rect } from './geom';
+import { CRACKED_HITS } from './world';
 import { sfx } from './sfx';
 import { addSprite, setFlash, setPose, type Pose } from './art';
 
@@ -13,8 +15,9 @@ const CHARGE = 450, WIND = 4000, WIND_HITS = 4, MEND = 520; // ms, ms, hits, ms
 export class Player extends Mover {
   hp: number;
   ammo: number;
-  /** Field kits left. */
+  /** Field kits and firebombs left. */
   kits: number;
+  bombs: number;
   /** Second Wind: health that can still be won back, ms left to do it, and blade hits so far. */
   pale = 0; paleFor = 0;
   private wins = 0;
@@ -27,12 +30,13 @@ export class Player extends Mover {
   private plunged = false; // once per jump
   invuln = 0;
   private shotCd = 0;
+  private inHand = 0;    // ms until the firebomb leaves it
   private combo = 0;
   private struck = new Set<object>();
   private swung = false;
   private chipped = false; // this swing has hit the scenery
   private landed = 0;    // ms left of the landing pose
-  private shooting = 999;  // ms since the last shot
+  private gesture = { tag: 'shoot', ms: 0, t: 0 }; // what the arms do while the legs go on
   private stride = 0;    // px run, drives the run cycle so feet match speed
   private readonly sprite: Phaser.GameObjects.Image;
   private readonly ghosts: Phaser.GameObjects.Image[];
@@ -42,7 +46,7 @@ export class Player extends Mover {
 
   constructor(private scene: GameScene, x: number, floor: number) {
     super(scene.world.grid, controls, x, floor);
-    this.hp = scene.stats.maxHp; this.ammo = scene.stats.maxAmmo; this.kits = scene.stats.kits;
+    this.hp = scene.stats.maxHp; this.ammo = scene.stats.maxAmmo; this.kits = scene.stats.kits; this.bombs = this.pockets;
     this.safe = { x, y: floor - H / 2 };
     this.ghosts = [0.32, 0.2, 0.1].map(a => addSprite(scene, 'hero', ['idle', 0], 2.4).setAlpha(a).setTint(0x72c2b0).setVisible(false));
     this.sprite = addSprite(scene, 'hero', ['idle', 0], 2.5);
@@ -51,14 +55,31 @@ export class Player extends Mover {
   destroy() { for (const o of [this.sprite, ...this.ghosts]) o.destroy(); }
   hide() { for (const o of [this.sprite, ...this.ghosts]) o.setVisible(false); }
   get rect(): Rect { return { x: this.body.x, y: this.body.y, w: W, h: H }; }
-  get swing(): Swing { return COMBO[this.combo]; }
+  private get swings(): Swing[] { return this.hammer ? HAMMER : COMBO; }
+  get swing(): Swing { return this.swings[this.combo]; }
+  private get last() { return this.combo === this.swings.length - 1; }
+  /** What is in the hero's hands instead of the blade and the pistol. */
+  get hammer() { return this.scene.save.heavy && this.scene.owns('hammer'); }
+  get shotgun() { return this.scene.save.heavy && this.scene.owns('shotgun'); }
+  /** Room for firebombs. */
+  private get pockets() { return this.scene.owns('bombs') ? BOMBS.most : 0; }
+  /** Change to the heavy weapons, or back. */
+  private arm(heavy: boolean) {
+    this.scene.save.heavy = heavy;
+    if (this.state === 'attack') this.set('move');
+    this.combo = 0;
+    this.act('swap', 180);
+    sfx.swap();
+  }
+  /** A new weapon goes straight into the hand. */
+  found(id: Gear) { if (id === 'bombs') this.bombs = BOMBS.most; else this.arm(true); }
   /** Level of an upgrade, 0 without it. */
   private has(id: string) { return this.scene.save.upgrades[id] ?? 0; }
   private load(n: number) { this.ammo = Math.min(this.scene.stats.maxAmmo, this.ammo + n); }
   /** Everything as good as new, at a camp. */
-  refill() { const { stats } = this.scene; this.hp = stats.maxHp; this.ammo = stats.maxAmmo; this.kits = stats.kits; this.pale = 0; }
+  refill() { const { stats } = this.scene; this.hp = stats.maxHp; this.ammo = stats.maxAmmo; this.kits = stats.kits; this.bombs = this.pockets; this.pale = 0; }
   /** Whether a camp has anything to offer. */
-  get worn() { const { stats } = this.scene; return this.hp < stats.maxHp || this.ammo < stats.maxAmmo || this.kits < stats.kits; }
+  get worn() { const { stats } = this.scene; return this.hp < stats.maxHp || this.ammo < stats.maxAmmo || this.kits < stats.kits || this.bombs < this.pockets; }
   /** Whether letting go of Shoot now fires the heavy round. */
   get charged() { return this.aim > CHARGE; }
 
@@ -75,8 +96,9 @@ export class Player extends Mover {
     const v = this.body, ground = this.grounded;
     this.timers(dt);
     this.invuln = Math.max(0, this.invuln - dt);
-    this.shotCd -= dt; this.landed -= dt; this.shooting += dt; this.primed -= dt;
+    this.shotCd -= dt; this.landed -= dt; this.gesture.t += dt; this.primed -= dt;
     if ((this.paleFor -= dt) <= 0) this.pale = 0;
+    if (this.inHand > 0 && (this.inHand -= dt) <= 0) this.release();
     this.stride += ground ? Math.abs(v.vx) * dt / 1000 : 0;
 
     if (ground) {
@@ -98,12 +120,13 @@ export class Player extends Mover {
         this.body.place(this.safe.x, this.safe.y);
         this.invuln = T.hurtInvuln;
         this.set('move');
+        controls.forget(); // or a last press in the air would jump or dodge right back in
       }
       return;
     }
 
     switch (this.state) {
-      case 'move': this.move(dt); this.act(); break;
+      case 'move': this.move(dt); this.start(); break;
       case 'attack': this.attack(dt); break;
       case 'dodge':
         this.graze(); this.dodge();
@@ -120,7 +143,7 @@ export class Player extends Mover {
         break;
       case 'hurt':
         if (ground) v.vx = approach(v.vx, 0, 500 * dt / 1000);
-        if (this.t > 240) this.set('move');
+        if (this.t > 240) { this.set('move'); this.tryJump(240); }
         break;
       case 'dead': v.vx = approach(v.vx, 0, 400 * dt / 1000); break;
     }
@@ -142,7 +165,10 @@ export class Player extends Mover {
     sfx.dodge();
   }
 
-  private act() {
+  /** Show the arms doing something. */
+  private act(tag: string, ms: number) { this.gesture = { tag, ms, t: 0 }; }
+
+  private start() {
     if (this.tryDodge()) return;
     if (this.has('plunge') && !this.plunged && !this.grounded && controls.held.down && controls.take('attack', 150)) {
       this.plunged = true;
@@ -152,16 +178,20 @@ export class Player extends Mover {
       sfx.swing();
       return;
     }
-    if (controls.take('attack', 150)) { this.startSwing(this.primed > 0 ? 2 : 0); return; }
-    if (this.kits > 0 && this.grounded && !this.scene.bench && this.hp < this.scene.stats.maxHp && controls.take('use', 150)) { this.set('mend'); sfx.mend(); return; }
-    if (this.shotCd <= 0 && controls.take('shoot', 120)) this.shoot();
+    if (controls.take('attack', 150)) { this.startSwing(this.primed > 0 ? this.swings.length - 1 : 0); return; }
+    if (this.kits > 0 && this.grounded && !this.scene.bench && !this.scene.note && this.hp < this.scene.stats.maxHp && controls.take('use', 150)) { this.set('mend'); sfx.mend(); return; }
+    if ((this.scene.owns('hammer') || this.scene.owns('shotgun')) && controls.take('swap', 150)) this.arm(!this.scene.save.heavy);
+    if (this.shotCd > 0) return;
+    if (this.pockets && controls.take('bomb', 150)) this.toss();
+    else if (controls.take('shoot', 120)) this.shoot();
   }
 
   private shoot() {
     this.shotCd = T.shotCooldown;
     if (this.ammo <= 0) { sfx.empty(); this.scene.say(this.cx, this.cy - 48, 'EMPTY'); return; }
+    if (this.shotgun) { this.scatter(); return; }
     this.ammo--; this.spent = 1;
-    this.shooting = 0;
+    this.act('shoot', 170);
     this.body.vx -= this.facing * 70;
     this.scene.fire({
       x: this.cx + this.facing * 24, y: this.cy - 8, w: 12, h: 4, tall: 20, // low enough for hounds and crates
@@ -169,6 +199,39 @@ export class Player extends Mover {
     });
     this.scene.shake(1.5, 60);
     sfx.shoot();
+  }
+
+  /** Both barrels, or what is left. */
+  private scatter() {
+    const barrels = Math.min(2, this.ammo), n = barrels * SCATTER.pellets;
+    this.ammo -= barrels; this.spent = barrels;
+    this.shotCd = SCATTER.cooldown;
+    this.act('shoot2', 320);
+    this.body.vx -= this.facing * SCATTER.kick * barrels;
+    for (let i = 0; i < n; i++) {
+      const a = SCATTER.spread * (2 * i / (n - 1) - 1), speed = SCATTER.speed * (1 - (i * 5 % n) / n * 0.18); // so that they do not fly in one line
+      this.scene.fire({
+        x: this.cx + this.facing * 22, y: this.cy - 2, w: 6, h: 4, tall: 10, vx: this.facing * Math.cos(a) * speed, vy: Math.sin(a) * speed, g: 0,
+        friendly: true, damage: SCATTER.damage, life: SCATTER.life, kind: 'pellet',
+      });
+    }
+    this.scene.shake(1 + barrels * 1.5, 130);
+    sfx.scatter();
+  }
+
+  private toss() {
+    this.shotCd = 380;
+    if (this.bombs <= 0) { sfx.empty(); this.scene.say(this.cx, this.cy - 48, 'NONE LEFT'); return; }
+    this.bombs--;
+    this.inHand = 60;
+    this.act('throw', 240);
+  }
+  private release() {
+    this.scene.fire({
+      x: this.cx + this.facing * 8, y: this.cy - 18, w: 12, h: 12, vx: this.facing * BOMBS.vx + this.body.vx * 0.4, vy: BOMBS.vy + Math.min(0, this.body.vy * 0.3), g: BOMBS.g,
+      friendly: true, damage: BOMBS.damage, life: 5000, kind: 'bottle',
+    });
+    sfx.toss();
   }
 
   /** Breach Round: hold Shoot, then let go. Costs 3 shells, with the bullet that pressing Shoot has fired. */
@@ -183,7 +246,7 @@ export class Player extends Mover {
     this.aim = this.spent = 0;
     if (!ready || this.state !== 'move' || this.ammo < cost) return;
     this.ammo -= cost;
-    this.shotCd = T.shotCooldown * 1.5; this.shooting = 0;
+    this.shotCd = T.shotCooldown * 1.5; this.act(this.shotgun ? 'shoot2' : 'shoot', this.shotgun ? 320 : 170);
     this.body.vx -= this.facing * 240;
     this.scene.fire({
       x: this.cx + this.facing * 26, y: this.cy - 6, w: 22, h: 10, tall: 26,
@@ -222,6 +285,7 @@ export class Player extends Mover {
     scene.freeze(hit ? 80 : 30);
     scene.shake(hit ? 4 : 2, 120);
     if (hit) { body.vy = -330; body.vx = -this.facing * 60; this.invuln = Math.max(this.invuln, 160); } else { this.landed = 150; scene.burst(this.cx, body.feet, 8, 0x777a80, 110); }
+    if (this.hammer && this.grounded) scene.hazards.show('quake', this.cx, body.feet);
     this.set('move');
   }
 
@@ -254,23 +318,32 @@ export class Player extends Mover {
     if (!this.swung && this.t >= s.windup) {
       this.swung = true;
       if (this.grounded) v.vx = this.facing * s.lunge;
-      sfx.swing();
-      if (this.combo === 2 && this.has('charge') && this.ammo > 0) this.ignite();
+      if (!s.heavy) sfx.swing(); else if (this.last) this.quake(); else sfx.heave();
+      if (this.last && this.has('charge') && this.ammo > 0) this.ignite();
     }
     const blade = this.blade;
     if (blade) this.connect(blade, s);
-    if (blade && !this.chipped && this.scene.strike(blade, this.facing)) { this.chipped = true; this.scene.freeze(s.stop * 0.6); }
+    if (blade && !this.chipped && this.scene.strike(blade, this.facing, s.heavy ? CRACKED_HITS : 1)) { this.chipped = true; this.scene.freeze(s.stop * 0.6); }
 
     const recovering = this.t >= s.windup + s.active;
     // Dodge always gets you out. Jump and the next swing only work once the blade has passed.
     if ((this.t < s.windup || recovering) && this.tryDodge()) return;
     if (!recovering) return;
-    if (this.coyote > 0 && this.tryJump()) { this.set('move'); return; }
-    if (this.combo < COMBO.length - 1 && this.t > s.windup + s.active + 50 && controls.take('attack', 260)) {
+    if (this.coyote > 0 && this.tryJump(this.t)) { this.set('move'); return; }
+    if (!this.last && this.t > s.windup + s.active + 50 && controls.take('attack', 260)) {
       this.startSwing(this.combo + 1);
       return;
     }
     if (this.t >= s.windup + s.active + s.recover) this.set('move');
+  }
+
+  /** The hammer comes down on the ground. */
+  private quake() {
+    const { scene, body } = this, x = this.cx + this.facing * 42;
+    if (!this.grounded || !scene.firmAt(x, body.feet + 4)) { sfx.heave(); return; }
+    scene.hazards.show('quake', x, body.feet);
+    scene.shake(4, 160);
+    sfx.slam();
   }
 
   /** Powder Charge: goes off when there is someone to hit. */
@@ -281,7 +354,7 @@ export class Player extends Mover {
     this.ammo--;
     scene.boom(this.cx + this.facing * 26, this.cy - 4, 'powder', this.facing);
     for (const e of near) e.pierce(4, this.facing, 180);
-    scene.strike(r, this.facing, 3);
+    scene.strike(r, this.facing, 3); scene.hazards.clearAir(r);
     scene.shake(6, 160);
     sfx.boom();
   }
@@ -290,9 +363,8 @@ export class Player extends Mover {
     for (const e of this.scene.enemies) {
       if (e.dead || this.struck.has(e) || !hits(blade, e.rect)) continue;
       this.struck.add(e);
-      e.takeHit(s.damage, this.facing, s.knock, true);
-      this.load(1);
-      this.winBack();
+      if (s.heavy) e.smash(s.damage, this.facing, s.knock); else e.takeHit(s.damage, this.facing, s.knock, true);
+      for (let n = s.heavy ? 2 : 1; n > 0; n--) { this.load(1); this.winBack(); } // the hammer is slow, so every blow counts twice
       this.scene.freeze(s.stop);
       this.scene.shake(s.stop / 28, 110);
       if (!this.grounded) this.body.vy = Math.min(this.body.vy, -90); // brief hang on air hits
@@ -300,6 +372,7 @@ export class Player extends Mover {
     for (const p of this.scene.shots) {
       const sender = this.has('sender');
       if (p.friendly || (p.kind === 'wave' && sender < 2) || !hits(blade, { x: p.x - p.w / 2 - 6, y: p.y - p.h / 2 - 6, w: p.w + 12, h: p.h + 12 })) continue;
+      if (s.heavy && p.kind !== 'canister') { p.life = 0; this.scene.burst(p.x, p.y, 8, 0xffffff, 160); sfx.clank(); continue; } // too clumsy to aim with
       p.friendly = true;
       if (p.kind === 'canister') { p.vx = this.facing * 460; p.vy = 0; p.life = 900; this.scene.freeze(50); sfx.clank(); continue; }
       // A bullet goes back the way it came, to whoever fired it. Junk just flies off ahead.
@@ -356,14 +429,15 @@ export class Player extends Mover {
       case 'plunge': return ['plunge', (this.scene.clock / 120) % 1];
       case 'mend': return ['land', 0];
       case 'attack': {
-        // Frames 0-1 are the windup and 2-3 the live blade, whatever the timings in tuning.ts.
-        const n = this.combo === 2 ? 7 : 6, a = this.t - s.windup, r = a - s.active;
-        const f = a < 0 ? 2 * this.t / s.windup : r < 0 ? 2 + 2 * a / s.active : 4 + (n - 4) * r / s.recover;
+        // The first 2 frames are the windup, 3 for the hammer, and the next 2 the live blade, whatever the timings in tuning.ts.
+        const w = s.heavy ? 3 : 2, n = s.heavy ? 8 : this.last ? 7 : 6, a = this.t - s.windup, r = a - s.active;
+        const f = a < 0 ? w * this.t / s.windup : r < 0 ? w + 2 * a / s.active : w + 2 + (n - w - 2) * r / s.recover;
         return [`attack${this.combo + 1}`, Math.min(f, n - 0.01) / n];
       }
     }
-    if (this.shooting < 170) return ['shoot', this.shooting / 170];
-    if (this.aim > 170 && this.grounded && Math.abs(v.vx) < 25) return ['shoot', 0.9]; // takes aim
+    const { tag, ms, t } = this.gesture;
+    if (t < ms) return [tag, t / ms];
+    if (this.aim > 170 && this.grounded && Math.abs(v.vx) < 25) return [this.shotgun ? 'shoot2' : 'shoot', 0.9]; // takes aim
     if (this.sliding) return ['wall', (this.scene.clock / 240) % 1];
     if (!this.grounded && this.coyote < T.coyote - 40) {
       if (v.vy < -90) return ['jump', (this.scene.clock / 160) % 1];
@@ -375,15 +449,15 @@ export class Player extends Mover {
   }
 
   draw() {
-    const pose = this.pose(), y = this.body.y + H, f = this.facing;
+    const pose = this.pose(), y = this.body.y + H, f = this.facing, sheet = this.hammer ? 'hero-hammer' : 'hero';
     const blink = this.invuln > 0 && this.state !== 'dodge' && this.state !== 'dead' && Math.floor(this.invuln / 70) % 2 === 1;
     const flash = this.state === 'hurt' && this.t < 80;
-    setPose(this.sprite, pose, this.cx, y, f);
+    setPose(this.sprite, pose, this.cx, y, f, sheet);
     setFlash(this.sprite, flash);
     this.sprite.setVisible(true).setAlpha(blink && !flash ? 0.35 : 1);
     this.ghosts.forEach((g, i) => {
       g.setVisible(this.state === 'dodge');
-      setPose(g, pose, this.cx - f * (i + 1) * 15, y, f);
+      setPose(g, pose, this.cx - f * (i + 1) * 15, y, f, sheet);
     });
   }
 }

@@ -1,0 +1,50 @@
+{ "frames": [
+   {
+    "filename": "marks.aseprite",
+    "frame": { "x": 0, "y": 0, "w": 512, "h": 256 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 512, "h": 256 },
+    "sourceSize": { "w": 512, "h": 256 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "marks.png",
+  "format": "RGBA8888",
+  "size": { "w": 512, "h": 256 },
+  "scale": "1",
+  "slices": [
+   { "name": "m-beds", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 1, "w": 110, "h": 38 } }] },
+   { "name": "m-below", "keys": [{ "frame": 0, "bounds": {"x": 278, "y": 76, "w": 68, "h": 48 } }] },
+   { "name": "m-child", "keys": [{ "frame": 0, "bounds": {"x": 208, "y": 125, "w": 90, "h": 56 } }] },
+   { "name": "m-dark", "keys": [{ "frame": 0, "bounds": {"x": 234, "y": 1, "w": 74, "h": 48 } }] },
+   { "name": "m-days", "keys": [{ "frame": 0, "bounds": {"x": 203, "y": 1, "w": 30, "h": 74 } }] },
+   { "name": "m-door", "keys": [{ "frame": 0, "bounds": {"x": 344, "y": 1, "w": 102, "h": 44 } }] },
+   { "name": "m-gap", "keys": [{ "frame": 0, "bounds": {"x": 151, "y": 76, "w": 126, "h": 20 } }] },
+   { "name": "m-hello", "keys": [{ "frame": 0, "bounds": {"x": 299, "y": 125, "w": 40, "h": 12 } }] },
+   { "name": "m-knock", "keys": [{ "frame": 0, "bounds": {"x": 112, "y": 1, "w": 90, "h": 44 } }] },
+   { "name": "m-lamp", "keys": [{ "frame": 0, "bounds": {"x": 309, "y": 1, "w": 34, "h": 40 } }] },
+   { "name": "m-lost", "keys": [{ "frame": 0, "bounds": {"x": 46, "y": 125, "w": 74, "h": 28 } }] },
+   { "name": "m-nine", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 125, "w": 44, "h": 60 } }] },
+   { "name": "m-pods", "keys": [{ "frame": 0, "bounds": {"x": 347, "y": 76, "w": 94, "h": 42 } }] },
+   { "name": "m-quiet", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 76, "w": 78, "h": 46 } }] },
+   { "name": "m-sign", "keys": [{ "frame": 0, "bounds": {"x": 121, "y": 125, "w": 86, "h": 32 } }] },
+   { "name": "m-up", "keys": [{ "frame": 0, "bounds": {"x": 80, "y": 76, "w": 70, "h": 46 } }] },
+   { "name": "m-warm", "keys": [{ "frame": 0, "bounds": {"x": 442, "y": 76, "w": 58, "h": 46 } }] },
+   { "name": "note", "keys": [{ "frame": 0, "bounds": {"x": 340, "y": 125, "w": 18, "h": 14 } }] },
+   { "name": "note-old", "keys": [{ "frame": 0, "bounds": {"x": 374, "y": 125, "w": 18, "h": 14 } }] },
+   { "name": "note-wall", "keys": [{ "frame": 0, "bounds": {"x": 359, "y": 125, "w": 14, "h": 18 } }] },
+   { "name": "paper", "keys": [{ "frame": 0, "bounds": {"x": 393, "y": 125, "w": 48, "h": 48 } }] },
+   { "name": "radio0", "keys": [{ "frame": 0, "bounds": {"x": 442, "y": 125, "w": 40, "h": 40 } }] },
+   { "name": "radio1", "keys": [{ "frame": 0, "bounds": {"x": 1, "y": 186, "w": 40, "h": 40 } }] },
+   { "name": "radio2", "keys": [{ "frame": 0, "bounds": {"x": 42, "y": 186, "w": 40, "h": 40 } }] },
+   { "name": "waves0", "keys": [{ "frame": 0, "bounds": {"x": 83, "y": 186, "w": 26, "h": 12 } }] },
+   { "name": "waves1", "keys": [{ "frame": 0, "bounds": {"x": 110, "y": 186, "w": 26, "h": 12 } }] },
+   { "name": "waves2", "keys": [{ "frame": 0, "bounds": {"x": 137, "y": 186, "w": 26, "h": 12 } }] },
+   { "name": "waves3", "keys": [{ "frame": 0, "bounds": {"x": 164, "y": 186, "w": 26, "h": 12 } }] }
+  ]
+ }
+}

@@ -44,20 +44,24 @@ export const hotel: Area = {
     ['scavenger', 27, 10, 22, 29.8], ['hound', 25, 14, 20.2, 32.8],       // lobby
     ['hound', 20, 6, 11.2, 22.8], ['hound', 17, 6, 11.2, 22.8], ['scavenger', 12.5, 6, 11.2, 18], // corridor
     ['scavenger', 41, -6, 39.2, 42.8], ['scavenger', 31, -10, 26.2, 33.8], // along the lift
+    ['warden', 29, 14, 21, 32.8], ['crawler', 15.5, 20, 12.2, 19.8], ['crawler', 30, 6, 27.2, 32.8], ['spitter', 32.8, -20, 31.8, 33.8], // foot of the stairs, cellar, top of the stairs, roof
   ],
   fights: [{ room: [13, -8, 18, 8], gates: [[11, -3, 1, 3], [31, -3, 1, 3]], waves: [
     [['hound', 18.2, 0, 12.2, 30.8], ['hound', 24.8, 0, 12.2, 30.8]],
-    [['scavenger', 13.5, -4, 12.2, 16.8], ['scavenger', 29.5, -4, 26.2, 30.8]],
-    [['brute', 24.8, 0, 12.2, 30.8], ['scavenger', 13.5, -4, 12.2, 16.8]],
+    [['scavenger', 13.5, -4, 12.2, 16.8], ['warden', 24.8, 0, 12.2, 30.8]],
+    [['brute', 18.2, 0, 12.2, 30.8], ['scavenger', 29.5, -4, 26.2, 30.8]],
   ] }],
   crates: [[9, 14], [14.5, 20], [18.5, 20], [29, 14], [35.2, 6], [16.5, 0], [28.5, 0], [27, -10], [28.2, -10], [42.2, -12], [10, -20]],
   scrap: [
     [15.5, 12, 1], [16.5, 12, 1], [17.5, 12, 1], [21, 10, 1], [23, 10, 1], [31.5, 8, 1], [24, 5, 1], [25, 5, 1], [26, 5, 1], [9.5, 4, 1], [9.5, 2, 1],
     [20.5, -5, 1], [21.5, -5, 1], [22.5, -5, 1], [36.5, -4, 1], [36.5, -7, 1], [36.5, -10, 1],
     [46.5, -14.6, 1], [43.5, -16.6, 1], [46.5, -18.6, 1], [43.5, -20.6, 1], [46.5, -22, 5],
-    [16.5, 20, 25], [36.6, 6, 25], [15.5, -26, 25],
+    [13, 20, 25], [36.6, 6, 25], [15.5, -26, 25],
   ],
   secrets: [[12, 16, 8, 4], [34, 2, 4, 4], [13, -29, 5, 3]],
+  gear: [['shotgun', 16.6, 20]],
+  notes: [['guests', 25.9, 14], ['quiet', 29, -10]],
+  calls: [['fire', [1, 6, 4, 9]], ['roofs', [42, -27, 8, 6]]],
   hints: [[11, 10.3, 'Hold S or Down:\ndrop through', 'Hold down:\ndrop through', 'Pull the stick down:\ndrop through']],
   look: {
     tiles: 'hotel-tiles', sheets: ['hotel-props'], pictures: ['hotel-frame', 'hotel-party', 'hotel-stack'],
@@ -100,6 +104,8 @@ export const hotel: Area = {
       ['h-chandelier', 21.5, -8, { hang: true }], ['h-chair', 18.4, 0], ['h-chair', 24.9, 0, { flip: true }], ['h-debris', 21.8, 0],
       // attic
       ['h-dummy', 26, -10], ['h-cases', 30.6, -10], ['h-pigeons', 32.4, -10],
+      // what people have painted on the walls
+      ['m-lamp', 7, 10.25, { depth: 1.22 }], ['m-up', 36.5, -5.5, { depth: 0.3 }], ['m-quiet', 27.5, -11.75, { depth: 0.3 }],
       // outside, east
       ['hotel-frame', 44, 4], ['hotel-stack', 50, 4, { depth: 0.45 }],
       ['h-escape', 41, -6, { hang: true, depth: 1.2 }], ['h-escape', 41, -12, { hang: true, depth: 1.2 }], ['h-rails', 41, -6], ['h-rails', 41, -12],

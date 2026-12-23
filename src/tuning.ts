@@ -15,6 +15,7 @@ export type TuningKey = keyof typeof T;
 export interface Swing {
   windup: number; active: number; recover: number;
   damage: number; reach: number; height: number; lunge: number; knock: number; stop: number;
+  heavy?: boolean;
 }
 export const COMBO: Swing[] = [
   { windup: 60, active: 80, recover: 170, damage: 2, reach: 50, height: 40, lunge: 130, knock: 90, stop: 55 },

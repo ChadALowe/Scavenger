@@ -3,6 +3,7 @@ import { Crumble, Grid, Lift, type Body, type Ledge } from './body';
 import { TILE, hits, px, type Box, type Rect } from './geom';
 import { WORLD, gather, shift } from './level';
 import type { Env } from './planner';
+import type { Gear } from './weapons';
 
 /** Steam and sparks show a warning for this long before they hurt. */
 export const WARN = 800;
@@ -11,6 +12,7 @@ export interface Jet extends Rect { on: number; off: number; phase: number; kind
 export interface Crate { id: string; x: number; y: number; scrap: number; broken: boolean }
 export interface Loot { id: string; x: number; y: number; amount: number; taken: boolean }
 export interface Cracked { id: string; box: Box; rect: Rect; hits: number }
+export interface Find { id: Gear; x: number; y: number; taken: boolean }
 export const CRACKED_HITS = 3;
 
 export class World {
@@ -24,6 +26,7 @@ export class World {
   readonly crates: Crate[];
   readonly loot: Loot[];
   readonly cracked: Cracked[];
+  readonly gear: Find[];
   /** ms of game time. Stops while the game is paused. */
   clock = 0;
 
@@ -41,6 +44,7 @@ export class World {
     this.loot = gather(a => a.scrap, ([x, y, amount], a, id) => ({ id: `loot:${id}`, x: (x + a.x) * TILE, y: y * TILE, amount, taken: taken.has(`loot:${id}`) }));
     this.cracked = gather(a => a.cracked, (b, a, id) => ({ id: `wall:${id}`, box: shift(b, a), rect: px(shift(b, a)), hits: taken.has(`wall:${id}`) ? CRACKED_HITS : 0 }));
     for (const c of this.cracked) this.grid.fill(c.box, c.hits < CRACKED_HITS);
+    this.gear = gather(a => a.gear, ([id, x, y], a) => ({ id, x: (x + a.x) * TILE, y: y * TILE, taken: taken.has(`gear:${id}`) }));
   }
 
   /** Move the platforms. Call before the bodies move, so riders go along. */
