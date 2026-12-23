@@ -21,5 +21,6 @@ export const shift = (b: Readonly<Box>, a: Placed): Box => [b[0] + a.x, b[1], b[
 
 const yard = AREAS[AREAS.length - 1];
 export const ARENA = { left: BOSS.left + yard.x, right: BOSS.right + yard.x, floor: BOSS.floor, start: BOSS.start + yard.x, door: shift(BOSS.door as unknown as Box, yard), lid: shift(BOSS.lid as unknown as Box, yard) };
-export const CAMPS = gather(a => a.camps, ([x, y], a, id) => ({ id, x: x + a.x, y }));
+/** In the order they are reached, not the order they were made in. */
+export const CAMPS = gather(a => a.camps, ([x, y], a, id) => ({ id, x: x + a.x, y })).sort((a, b) => a.x - b.x);
 export const areaAt = (x: number) => AREAS.find(a => x < a.x + a.w) ?? yard;

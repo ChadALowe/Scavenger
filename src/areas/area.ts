@@ -2,11 +2,15 @@ import type { Box } from '../geom';
 import type { Gear } from '../weapons';
 import type { Call, NoteId } from '../story';
 
-export type Kind = 'hound' | 'scavenger' | 'brute' | 'magpie' | 'warden' | 'crawler' | 'spitter';
+/** The last two are bosses: see chandelier.ts and begonia.ts. */
+export type Kind = 'hound' | 'scavenger' | 'brute' | 'magpie' | 'warden' | 'crawler' | 'spitter' | 'chandelier' | 'begonia';
 /** Enemy: kind, x, floor y, and the stretch of floor it never leaves. A magpie hovers over that floor, a crawler hangs from the ceiling above it. */
 export type Spawn = [kind: Kind, x: number, floor: number, from: number, to: number];
-/** A decoration: picture name, x of its middle, floor y. `hang`: y is its top edge instead. `flicker`: a second picture it jumps to now and then, such as a lamp going out. */
-export type Prop = [name: string, x: number, floor: number, how?: { flip?: boolean; depth?: number; hang?: boolean; flicker?: string }];
+/**
+ * A decoration: picture name, x of its middle, floor y. `hang`: y is its top edge instead. `flicker`: a second picture it jumps to now and then,
+ * such as a lamp going out. `sham`: it is the area's boss, or falls with it. Gone once that one has woken. `peep`: a second picture a sham shows for a moment.
+ */
+export type Prop = [name: string, x: number, floor: number, how?: { flip?: boolean; depth?: number; hang?: boolean; flicker?: string; sham?: true; peep?: string }];
 
 /** One repeating picture behind the action, seen only inside its own area. */
 export interface Backdrop {
@@ -29,6 +33,8 @@ export interface Fight {
   room: Box;
   gates: Box[];
   waves: Spawn[][];
+  /** The last wave is the area's boss. Whoever has met it before goes straight to it, and once beaten it stays so. One to an area. */
+  boss?: true;
 }
 
 /**
@@ -44,8 +50,8 @@ export interface Area {
   solids: Box[];
   water?: Box[];
   spikes?: Box[];
-  /** Jump up through them; hold Down to drop. `bare` ones are not drawn, because a prop shows them. */
-  platforms?: [x: number, y: number, w: number, bare?: 'bare'][];
+  /** Jump up through them; hold Down to drop. `bare` ones are not drawn, because a prop shows them. `sham` ones are bare too, and gone once the area's boss has woken. */
+  platforms?: [x: number, y: number, w: number, bare?: 'bare' | 'sham'][];
   /**
    * Platforms that travel from a to b and back. `look` is a picture of its own, its top edge on the platform.
    * `rail` is the picture along its path (false for none). `rope` hangs it from a row above: picture, row.
@@ -53,8 +59,8 @@ export interface Area {
   lifts?: { a: [number, number]; b: [number, number]; w: number; speed?: number; pause?: number; phase?: number; look?: string; rail?: string | false; rope?: [picture: string, top: number] }[];
   /** Fall when stood on. The last value is a picture of its own, its top edge on the platform. */
   crumbles?: [x: number, y: number, w: number, look?: string][];
-  /** Steam or sparks that switch on and off. Times in ms. */
-  jets?: { box: Box; on: number; off: number; phase?: number; kind: 'steam' | 'arc'; from: 'left' | 'right' | 'up' | 'down' }[];
+  /** Steam or sparks that switch on and off. Times in ms. `sham`: broken for good once the area's boss has woken. */
+  jets?: { box: Box; on: number; off: number; phase?: number; kind: 'steam' | 'arc'; from: 'left' | 'right' | 'up' | 'down'; sham?: true }[];
   crates?: [x: number, floor: number, scrap?: number][];
   /** Solid until broken. */
   cracked?: Box[];

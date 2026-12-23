@@ -7,7 +7,7 @@ import type { Gear } from './weapons';
 
 /** Steam and sparks show a warning for this long before they hurt. */
 export const WARN = 800;
-export interface Jet extends Rect { on: number; off: number; phase: number; kind: 'steam' | 'arc'; from: 'left' | 'right' | 'up' | 'down' }
+export interface Jet extends Rect { on: number; off: number; phase: number; kind: 'steam' | 'arc'; from: 'left' | 'right' | 'up' | 'down'; broken?: boolean }
 /** Things on the floor: x is the middle, y the bottom, in px. */
 export interface Crate { id: string; x: number; y: number; scrap: number; broken: boolean }
 export interface Loot { id: string; x: number; y: number; amount: number; taken: boolean }
@@ -27,24 +27,47 @@ export class World {
   readonly loot: Loot[];
   readonly cracked: Cracked[];
   readonly gear: Find[];
+  /** Platforms and jets that go when the boss of their area comes: see `sham` in areas/area.ts. */
+  private readonly shams: { area: string; ledge?: Ledge; jet?: Jet }[] = [];
   /** ms of game time. Stops while the game is paused. */
   clock = 0;
 
   constructor(taken: ReadonlySet<string> = new Set()) {
     gather(a => a.solids, (b, a) => this.grid.fill(shift(b, a)));
-    const still = gather(a => a.platforms, ([x, y, w], a): Ledge => ({ x: (x + a.x) * TILE, y: y * TILE, w: w * TILE, dx: 0, dy: 0, on: true, still: true }));
+    const still = gather(a => a.platforms, ([x, y, w, look], a) => {
+      const ledge: Ledge = { x: (x + a.x) * TILE, y: y * TILE, w: w * TILE, dx: 0, dy: 0, on: true, still: true };
+      if (look === 'sham') this.shams.push({ area: a.id, ledge });
+      return ledge;
+    });
     this.lifts = gather(a => a.lifts, (l, a) => new Lift([(l.a[0] + a.x) * TILE, l.a[1] * TILE], [(l.b[0] + a.x) * TILE, l.b[1] * TILE], l.w * TILE, l.speed ?? 70, l.pause ?? 700, l.phase ?? 0));
     this.crumbles = gather(a => a.crumbles, ([x, y, w], a) => new Crumble((x + a.x) * TILE, y * TILE, w * TILE));
     this.ledges = [...still, ...this.crumbles, ...this.lifts];
     this.water = gather(a => a.water, (b, a) => px(shift(b, a)));
     // A little smaller than they look, so brushing past the points is forgiven.
     this.spikes = gather(a => a.spikes, (b, a) => { const r = px(shift(b, a)); return { x: r.x + 6, y: r.y + 10, w: r.w - 12, h: r.h - 10 }; });
-    this.jets = gather(a => a.jets, (j, a) => ({ ...px(shift(j.box, a)), on: j.on, off: j.off, phase: j.phase ?? 0, kind: j.kind, from: j.from }));
+    this.jets = gather(a => a.jets, (j, a) => {
+      const jet: Jet = { ...px(shift(j.box, a)), on: j.on, off: j.off, phase: j.phase ?? 0, kind: j.kind, from: j.from };
+      if (j.sham) this.shams.push({ area: a.id, jet });
+      return jet;
+    });
     this.crates = gather(a => a.crates, ([x, y, scrap], a, id) => ({ id: `crate:${id}`, x: (x + a.x) * TILE, y: y * TILE, scrap: scrap ?? 3, broken: taken.has(`crate:${id}`) }));
     this.loot = gather(a => a.scrap, ([x, y, amount], a, id) => ({ id: `loot:${id}`, x: (x + a.x) * TILE, y: y * TILE, amount, taken: taken.has(`loot:${id}`) }));
     this.cracked = gather(a => a.cracked, (b, a, id) => ({ id: `wall:${id}`, box: shift(b, a), rect: px(shift(b, a)), hits: taken.has(`wall:${id}`) ? CRACKED_HITS : 0 }));
     for (const c of this.cracked) this.grid.fill(c.box, c.hits < CRACKED_HITS);
     this.gear = gather(a => a.gear, ([id, x, y], a) => ({ id, x: (x + a.x) * TILE, y: y * TILE, taken: taken.has(`gear:${id}`) }));
+    for (const { area } of this.shams) if (taken.has(`boss:${area}`)) this.unmask(area);
+  }
+
+  /** The boss of an area has woken. Whatever it pretended to be is gone, and what lay on it falls to the floor. */
+  unmask(area: string) {
+    for (const { area: a, ledge: l, jet } of this.shams) {
+      if (a !== area) continue;
+      if (jet) jet.broken = true;
+      if (!l?.on) continue;
+      l.on = false;
+      for (const o of this.loot) if (o.x > l.x && o.x < l.x + l.w && o.y <= l.y && o.y > l.y - 2 * TILE)
+        for (o.y = Math.ceil(o.y / TILE) * TILE; !this.grid.solid(o.x, o.y + 1) && o.y < this.grid.bottom * TILE;) o.y += TILE;
+    }
   }
 
   /** Move the platforms. Call before the bodies move, so riders go along. */
@@ -56,6 +79,7 @@ export class World {
 
   /** 0 = off, 1 = about to start, 2 = on. */
   jet(j: Jet, clock = this.clock) {
+    if (j.broken) return 0;
     const t = (clock + j.phase * (j.on + j.off)) % (j.on + j.off);
     return t < j.off - WARN ? 0 : t < j.off ? 1 : 2;
   }

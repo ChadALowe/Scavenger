@@ -1,0 +1,107 @@
+{ "frames": [
+   {
+    "filename": "0",
+    "frame": { "x": 102, "y": 69, "w": 24, "h": 6 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 17, "y": 65, "w": 24, "h": 6 },
+    "sourceSize": { "w": 64, "h": 80 },
+    "duration": 110
+   },
+   {
+    "filename": "1",
+    "frame": { "x": 1, "y": 62, "w": 29, "h": 8 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 17, "y": 63, "w": 29, "h": 8 },
+    "sourceSize": { "w": 64, "h": 80 },
+    "duration": 110
+   },
+   {
+    "filename": "2",
+    "frame": { "x": 102, "y": 58, "w": 33, "h": 10 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 17, "y": 61, "w": 33, "h": 10 },
+    "sourceSize": { "w": 64, "h": 80 },
+    "duration": 110
+   },
+   {
+    "filename": "3",
+    "frame": { "x": 1, "y": 98, "w": 50, "h": 33 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 7, "y": 39, "w": 50, "h": 33 },
+    "sourceSize": { "w": 64, "h": 80 },
+    "duration": 45
+   },
+   {
+    "filename": "4",
+    "frame": { "x": 1, "y": 1, "w": 49, "h": 60 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 8, "y": 12, "w": 49, "h": 60 },
+    "sourceSize": { "w": 64, "h": 80 },
+    "duration": 45
+   },
+   {
+    "filename": "5",
+    "frame": { "x": 102, "y": 1, "w": 49, "h": 56 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 8, "y": 16, "w": 49, "h": 56 },
+    "sourceSize": { "w": 64, "h": 80 },
+    "duration": 120
+   },
+   {
+    "filename": "6",
+    "frame": { "x": 51, "y": 1, "w": 50, "h": 55 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 7, "y": 17, "w": 50, "h": 55 },
+    "sourceSize": { "w": 64, "h": 80 },
+    "duration": 120
+   },
+   {
+    "filename": "7",
+    "frame": { "x": 51, "y": 57, "w": 50, "h": 40 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 7, "y": 32, "w": 50, "h": 40 },
+    "sourceSize": { "w": 64, "h": 80 },
+    "duration": 70
+   },
+   {
+    "filename": "8",
+    "frame": { "x": 52, "y": 98, "w": 50, "h": 25 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 7, "y": 47, "w": 50, "h": 25 },
+    "sourceSize": { "w": 64, "h": 80 },
+    "duration": 70
+   },
+   {
+    "filename": "9",
+    "frame": { "x": 52, "y": 124, "w": 50, "h": 12 },
+    "rotated": false,
+    "trimmed": true,
+    "spriteSourceSize": { "x": 7, "y": 60, "w": 50, "h": 12 },
+    "sourceSize": { "w": 64, "h": 80 },
+    "duration": 70
+   }
+ ],
+ "meta": {
+  "app": "https://www.aseprite.org/",
+  "version": "1.x-5eff5ee-dev",
+  "image": "begonia-root.png",
+  "format": "I8",
+  "size": { "w": 152, "h": 137 },
+  "scale": "1",
+  "frameTags": [
+   { "name": "crack", "from": 0, "to": 2, "direction": "forward", "color": "#000000ff" },
+   { "name": "burst", "from": 3, "to": 4, "direction": "forward", "color": "#000000ff" },
+   { "name": "stay", "from": 5, "to": 6, "direction": "forward", "color": "#000000ff" },
+   { "name": "sink", "from": 7, "to": 9, "direction": "forward", "color": "#000000ff" }
+  ]
+ }
+}

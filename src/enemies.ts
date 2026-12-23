@@ -1,167 +1,13 @@
-import type Phaser from 'phaser';
 import type { GameScene } from './scene';
 import type { Kind } from './areas/area';
 import { T } from './tuning';
-import { Body } from './body';
-import { TILE, approach, clamp, hits, type Rect } from './geom';
+import { Enemy, TELL, Titan, ceiling } from './enemy';
+import { Begonia } from './begonia';
+import { Chandelier } from './chandelier';
+import { approach, clamp, hits, type Rect } from './geom';
 import { sfx } from './sfx';
-import { addSprite, setFlash, setPose, type Pose } from './art';
-
-// In the art, glowing orange always means "about to attack".
-const TELL = 0xff8a3c;
-
-export abstract class Enemy {
-  readonly body: Body;
-  readonly maxHp: number;
-  /** Its name in the save file, and the scrap it pays the first time it falls. */
-  id = '';
-  worth = 0;
-  state = 'idle';
-  t = 0;
-  facing = -1;
-  dead = false;
-  readonly flies: boolean = false;
-  protected flash = 0;
-  protected stun = 0;
-  protected stride = 0; // px walked, drives walk cycles
-  protected tint = 0xffffff;
-  protected deathMs = 450;
-  /** What the blade meets when it hits. */
-  protected readonly skin: 'flesh' | 'metal' | 'plant' = 'flesh';
-  /** px between two steps that shake the ground, for those who are heavy enough. */
-  protected readonly tread: number = 0;
-  private dropping = false;
-  private landing = 0; // the floor it drops in on
-  private readonly sprite: Phaser.GameObjects.Image;
-
-  constructor(
-    protected scene: GameScene, private readonly kind: Kind | 'boss', x: number, floor: number, readonly w: number, readonly h: number,
-    public hp: number, protected minX: number, protected maxX: number,
-  ) {
-    this.maxHp = hp;
-    this.body = new Body(x - w / 2, floor - h, w, h);
-    this.sprite = addSprite(scene, kind, ['death', 0], 2.3);
-  }
-  get rect(): Rect { return { x: this.body.x, y: this.body.y, w: this.w, h: this.h }; }
-  get cx() { return this.body.cx; }
-  get cy() { return this.body.cy; }
-  get feet() { return this.body.feet; }
-  /** The floor it belongs to. */
-  get base() { return this.feet; }
-  /** Out of the blade's reach: on a ceiling. */
-  get high() { return false; }
-  /** Where its health is shown. */
-  get bar() { return this.body.y - 34; }
-  /** Whether something that comes flying in this direction bounces off. */
-  guarded(_dir: number) { return false; }
-  protected get toPlayer() { return this.scene.player.cx - this.cx; }
-  protected set(state: string) { this.state = state; this.t = 0; }
-  protected face() { this.facing = this.toPlayer < 0 ? -1 : 1; }
-  protected sees(rangeX: number, rangeY = 90) {
-    const p = this.scene.player, seen = p.state !== 'dead' && Math.abs(this.toPlayer) < rangeX && Math.abs(p.cy - this.cy) < rangeY;
-    if (seen) this.noticed = this.scene.clock;
-    return seen;
-  }
-  private noticed = -Infinity;
-  /** Whether it is after the hero right now. */
-  get alert() { return this.scene.clock - this.noticed < 600; }
-  private scalded = 0;
-  /** Steam and sparks hurt enemies too, but only while they are after the hero. Nobody walks into them on patrol. */
-  touchJet(x: number) {
-    const now = this.scene.clock;
-    if (now < this.scalded || now - this.noticed > 1500) return;
-    this.scalded = now + 1500;
-    this.pierce(4, this.cx < x ? -1 : 1, 120);
-  }
-  /** A scratch that does not interrupt it. */
-  graze(damage: number, dir: number) {
-    this.hp -= damage;
-    this.flash = 90;
-    this.scene.burst(this.cx, this.cy, 5, 0xffd9a0, 150, dir);
-    sfx(`hit-${this.skin}`, this.cx, 0.7);
-    if (this.hp <= 0) this.die(dir);
-  }
-  /** Standing in fire: a bite every now and then. */
-  burn() { this.graze(1, 0); }
-  /** Damage that armour does not stop: steam, sparks and explosions. */
-  pierce(damage: number, dir: number, knock: number) { this.takeHit(damage, dir, knock, false); }
-  /** A blow with the hammer. */
-  smash(damage: number, dir: number, knock: number) { this.takeHit(damage, dir, knock, true); }
-  /** Knocked by a magpie's charge that someone sent back. */
-  jolt() { /* most are dead by now */ }
-  /** Start a warning. Never more than two at a time, so every attack can be read. */
-  protected tell(state: string) {
-    if (this.scene.enemies.filter(e => e !== this && !e.dead && e.state.startsWith('tell')).length > 1) return;
-    this.face(); this.body.vx = 0; this.set(state);
-    sfx('tell', this.cx);
-    if (this.kind !== 'boss') sfx(`${this.kind}-tell`, this.cx);
-  }
-
-  destroy() { this.sprite.destroy(); }
-  /** Drop in from above, for enemies that join a fight. */
-  arrive() {
-    const { grid } = this.scene.world, clear = () => [2, this.w - 2].every(x => !grid.solid(this.body.x + x, this.body.y - 9));
-    this.landing = this.feet;
-    for (let i = 0; i < 22 && clear(); i++) this.body.y -= 8;
-    this.dropping = true;
-    this.face();
-  }
-
-  protected abstract think(dt: number): void;
-  protected abstract pose(): Pose;
-
-  update(dt: number) {
-    this.t += dt;
-    this.flash -= dt;
-    const steps = this.tread && Math.floor(this.stride / this.tread);
-    this.stride += Math.abs(this.body.vx) * dt / 1000;
-    if (this.tread && this.body.down && Math.floor(this.stride / this.tread) > steps) sfx('thud', this.cx, 0.35);
-    if (this.dropping) {
-      this.body.drop = this.feet < this.landing - 16 ? 50 : 0; // past any platforms on the way
-      if (this.body.down) {
-        this.dropping = false;
-        this.set('idle');
-        this.scene.burst(this.cx, this.feet, 10, 0x777a80, 40 + this.w * 2.4);
-        if (this.w > 40) this.scene.shake(this.h > 60 ? 5 : 2, 160);
-        sfx('thud', this.cx, this.h > 60 ? 1 : 0.5);
-      }
-    } else if (this.stun > 0) {
-      this.stun -= dt;
-      this.body.vx = approach(this.body.vx, 0, 500 * dt / 1000);
-    } else this.think(dt);
-    this.body.vy = Math.min(T.maxFall, this.body.vy + T.gravity * dt / 1000);
-    // Never leave the assigned stretch of floor, even when knocked back.
-    if ((this.body.x <= this.minX && this.body.vx < 0) || (this.body.x + this.w >= this.maxX && this.body.vx > 0)) this.body.vx = 0;
-  }
-
-  takeHit(damage: number, dir: number, knock: number, _melee: boolean) {
-    this.hp -= damage;
-    this.flash = 90;
-    this.scene.burst(this.cx - dir * this.w / 3, this.cy, 6, 0xffd9a0, 180, dir);
-    sfx(`hit-${this.skin}`, this.cx);
-    if (this.hp <= 0) this.die(dir);
-    else this.stagger(dir, knock);
-  }
-  protected stagger(dir: number, knock: number) {
-    this.stun = 230;
-    this.body.vx = dir * knock;
-    this.set('idle');
-  }
-  protected die(dir: number) {
-    this.dead = true;
-    this.scene.burst(this.cx, this.cy, 18, 0x9aa0a6, 240, dir);
-    this.scene.shake(4, 140);
-    sfx(`${this.kind}-die`, this.cx);
-    this.scene.foeDied(this, this.sprite, this.deathMs);
-  }
-  /** Looping progress for idle animations. */
-  protected loop(ms: number) { return (this.scene.clock / ms) % 1; }
-  draw() {
-    setPose(this.sprite, this.pose(), this.cx, this.feet, this.facing);
-    setFlash(this.sprite, this.flash > 0, this.tint);
-    this.sprite.setDepth(this.state.startsWith('tell') ? 2.55 : 2.3); // the hero never hides a warning
-  }
-}
+import type { Pose } from './art';
+import type { ClipId } from './sound/clips';
 
 /** Fast and fragile: crouches, then leaps. */
 class Hound extends Enemy {
@@ -437,12 +283,6 @@ class Warden extends Enemy {
   }
 }
 
-/** The underside of the ceiling over a place. */
-function ceiling(s: GameScene, x: number, floor: number) {
-  let y = floor - TILE;
-  while (y > floor - 14 * TILE && !s.solidAt(x, y - 1)) y -= TILE;
-  return y;
-}
 /**
  * Lives on the ceiling: follows overhead, glows, lets go. Then it lies on its back for a moment before it leaps up again.
  * Any hit up there knocks it down.
@@ -586,14 +426,17 @@ class Spitter extends Enemy {
 }
 
 export function spawn(kind: Kind, s: GameScene, x: number, floor: number, a: number, b: number): Enemy {
-  return new { hound: Hound, scavenger: Scavenger, brute: Brute, magpie: Magpie, warden: Warden, crawler: Crawler, spitter: Spitter }[kind](s, x, floor, a, b);
+  return new { hound: Hound, scavenger: Scavenger, brute: Brute, magpie: Magpie, warden: Warden, crawler: Crawler, spitter: Spitter, chandelier: Chandelier, begonia: Begonia }[kind](s, x, floor, a, b);
 }
 
 /**
  * Rogue salvage machine: charge, leap slam and junk volley. Below half health it is faster, and lets magpies out of its roof.
  * A magpie's charge sent back at it stops it for a moment, like running into the wall does.
  */
-export class Boss extends Enemy {
+export class Boss extends Titan {
+  readonly title = 'Salvage machine';
+  readonly tune = 'boss';
+  readonly calls = ['nine'] as const;
   protected readonly skin = 'metal';
   protected readonly tread = 78;
   private last = '';
@@ -609,7 +452,10 @@ export class Boss extends Enemy {
     this.state = 'wake';
     sfx('boss-wake', this.cx);
   }
-  get angry() { return this.hp < this.maxHp / 2; }
+  get hum(): [ClipId, number, number] | null {
+    const runs = this.state === 'charge';
+    return this.state === 'stunned' ? null : ['engine', runs ? 2 : 1.2, (runs ? 1.7 : this.state.startsWith('tell') ? 1.3 : 1) * (this.angry ? 1.15 : 1)];
+  }
   private pick() {
     const all = ['tellCharge', 'tellLeap', 'tellVolley'];
     let next = all[Math.floor(this.scene.rng() * 3)];
@@ -700,7 +546,6 @@ export class Boss extends Enemy {
   takeHit(damage: number, dir: number, knock: number, melee: boolean) {
     super.takeHit(this.state === 'stunned' ? damage * 1.5 : damage, dir, knock, melee);
   }
-  protected stagger() { /* never interrupted */ }
   jolt() {
     if (this.scene.clock - this.jolted < 4000 || ['wake', 'leap', 'stunned'].includes(this.state)) return;
     this.jolted = this.scene.clock;
@@ -714,7 +559,7 @@ export class Boss extends Enemy {
     this.scene.burst(this.cx, this.cy, 60, TELL, 380);
     this.scene.freeze(260);
     this.scene.shake(12, 700);
-    this.scene.bossDied();
+    this.scene.bossDied(this);
   }
   protected pose(): Pose {
     const quick = this.angry ? 0.72 : 1;

@@ -5,6 +5,7 @@ import { addProp } from './scenery';
 const ORIGIN = {
   hero: [80 / 176, 100 / 112], 'hero-hammer': [80 / 176, 100 / 112], hound: [50 / 104, 52 / 60], scavenger: [52 / 128, 78 / 88],
   brute: [100 / 224, 124 / 136], boss: [118 / 240, 160 / 176], magpie: [40 / 80, 42 / 64], warden: [56 / 136, 88 / 100], crawler: [64 / 128, 64 / 88], spitter: [64 / 128, 96 / 108],
+  chandelier: [124 / 256, 168 / 224], 'chandelier-drop': [0.5, 24 / 40], begonia: [160 / 320, 170 / 190], 'begonia-head': [0.5, 0.5], 'begonia-root': [0.5, 70 / 80],
   shots: [0.5, 0.5], fx: [0.5, 0.5], spores: [52 / 104, 46 / 88], thrown: [0.5, 0.5], fire: [76 / 152, 92 / 104],
 } as const;
 export type Sheet = keyof typeof ORIGIN;
@@ -31,9 +32,10 @@ export function setPose(img: Phaser.GameObjects.Image, pose: Pose, x: number, y:
   if (key !== img.texture.key) img.setTexture(key);
   img.setFrame(frameName(img.scene, key, pose)).setPosition(Math.round(x), Math.round(y)).setFlipX(facing < 0).setOrigin(facing < 0 ? 1 - ox : ox, oy);
 }
-/** Solid colour over the whole sprite for a hit flash, or back to normal (optionally tinted). */
-export function setFlash(img: Phaser.GameObjects.Image, on: boolean, tint = 0xffffff) {
-  img.setTint(on ? 0xffffff : tint).setTintMode(on ? Phaser.TintModes.FILL : Phaser.TintModes.MULTIPLY);
+/** All white for a moment, because something has hit it, or back to normal (optionally tinted). `soft`: only brighter. White would hurt the eyes on anything big. */
+export function setFlash(img: Phaser.GameObjects.Image, on: boolean, tint = 0xffffff, soft = false) {
+  const { FILL, MULTIPLY, SCREEN } = Phaser.TintModes;
+  img.setTint(on ? (soft ? 0x8c8478 : 0xffffff) : tint).setTintMode(on ? (soft ? SCREEN : FILL) : MULTIPLY);
 }
 
 /** A camp's fire barrel: cold until reached, then burning. */

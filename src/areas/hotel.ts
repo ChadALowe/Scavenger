@@ -35,21 +35,22 @@ export const hotel: Area = {
     [12, -4, 5, 'bare'], [26, -4, 5, 'bare'], [13, -2, 3, 'bare'], [27, -2, 3, 'bare'],                   // balconies, piano, bar
     [39, -6, 4, 'bare'], [39, -12, 4, 'bare'], [43, -10, 6, 'bare'],                              // fire escape, awning
     [45, -14, 3, 'bare'], [42, -16, 3, 'bare'], [45, -22, 3, 'bare'],                             // the letters L, E and H
+    [20, -4, 3, 'sham'],                                                 // the chandelier
   ],
-  crumbles: [[23, 6, 2], [25, 6, 2], [19.5, -4, 2, 'h-rim0'], [21.5, -4, 2, 'h-rim1'], [45, -18, 3, 'h-T'], [42, -20, 3, 'h-O']], // boards, chandelier, the letters T and O
+  crumbles: [[23, 6, 2], [25, 6, 2], [45, -18, 3, 'h-T'], [42, -20, 3, 'h-O']], // boards, the letters T and O
   lifts: [{ a: [35, 0], b: [35, -12], w: 3, speed: 96, pause: 1000, look: 'h-lift', rail: false, rope: ['h-cable', -18] }],
   spikes: [[40, 2, 10, 2]],
-  camps: [[2.5, 14], [32.8, 0]],
+  camps: [[2.5, 14], [32.8, 0], [9.1, 6]],
   spawns: [
     ['scavenger', 27, 10, 22, 29.8], ['hound', 25, 14, 20.2, 32.8],       // lobby
-    ['hound', 20, 6, 11.2, 22.8], ['hound', 17, 6, 11.2, 22.8], ['scavenger', 12.5, 6, 11.2, 18], // corridor
+    ['hound', 20, 6, 11.2, 22.8], ['hound', 17, 6, 11.2, 22.8], ['scavenger', 16, 6, 14, 22.8], // corridor
     ['scavenger', 41, -6, 39.2, 42.8], ['scavenger', 31, -10, 26.2, 33.8], // along the lift
     ['warden', 29, 14, 21, 32.8], ['crawler', 15.5, 20, 12.2, 19.8], ['crawler', 30, 6, 27.2, 32.8], ['spitter', 32.8, -20, 31.8, 33.8], // foot of the stairs, cellar, top of the stairs, roof
   ],
-  fights: [{ room: [13, -8, 18, 8], gates: [[11, -3, 1, 3], [31, -3, 1, 3]], waves: [
+  fights: [{ room: [13, -8, 17, 8], gates: [[11, -3, 1, 3], [31, -3, 1, 3]], boss: true, waves: [
     [['hound', 18.2, 0, 12.2, 30.8], ['hound', 24.8, 0, 12.2, 30.8]],
     [['scavenger', 13.5, -4, 12.2, 16.8], ['warden', 24.8, 0, 12.2, 30.8]],
-    [['brute', 18.2, 0, 12.2, 30.8], ['scavenger', 29.5, -4, 26.2, 30.8]],
+    [['chandelier', 21.5, 0, 12.5, 30.5]],
   ] }],
   crates: [[9, 14], [14.5, 20], [18.5, 20], [29, 14], [35.2, 6], [16.5, 0], [28.5, 0], [27, -10], [28.2, -10], [42.2, -12], [10, -20]],
   scrap: [
@@ -64,7 +65,7 @@ export const hotel: Area = {
   calls: [['fire', [1, 6, 4, 9]], ['roofs', [42, -27, 8, 6]]],
   hints: [[11, 10.3, 'Hold S or Down:\ndrop through', 'Hold down:\ndrop through', 'Pull the stick down:\ndrop through']],
   look: {
-    tiles: 'hotel-tiles', sheets: ['hotel-props'], pictures: ['hotel-frame', 'hotel-party', 'hotel-stack'],
+    tiles: 'hotel-tiles', sheets: ['hotel-props'], pictures: ['hotel-frame', 'hotel-party', 'hotel-stack', 'hotel-lamp', 'hotel-lamp1'],
     second: [ // dressed stone: everything that is outside
       [0, 14, 8, 8], [6, -20, 2, 31], [3, 9, 3, 1], [6, -20, 33, 2], [21, -24, 4, 4],
       [38, -6, 1, 12], [38, -12, 1, 3], [38, -18, 1, 3], [39, 0, 1, 2], [39, 6, 1, 8], [40, 4, 10, 10],
@@ -96,12 +97,12 @@ export const hotel: Area = {
       ['h-barrels', 11.6, 20], ['h-cases', 16.6, 20],
       // corridor and closet
       ['h-runner', 15.5, 6, { hang: true, depth: 1.16 }], ['h-runner3', 28.5, 6, { hang: true, depth: 1.16 }],
-      ['h-chair', 11.4, 6, { flip: true }], ['h-crib', 20.4, 6], ['h-palm', 29, 6], ['h-crib', 35.4, 6],
+      ['h-chair', 13, 6, { flip: true }], ['h-crib', 20.4, 6], ['h-palm', 29, 6], ['h-crib', 35.4, 6],
       // ballroom
       ['h-box', 14.5, -4, { hang: true, depth: 1.2 }], ['h-box', 28.5, -4, { hang: true, depth: 1.2 }],
       ['h-piano', 14.5, -2, { hang: true, depth: 1.2 }], ['h-bar', 28.5, -2, { hang: true, depth: 1.2 }],
       ['h-parquet', 21.5, 0, { hang: true, depth: 1.16 }],
-      ['h-chandelier', 21.5, -8, { hang: true }], ['h-chair', 18.4, 0], ['h-chair', 24.9, 0, { flip: true }], ['h-debris', 21.8, 0],
+      ['hotel-lamp', 21.5, -8, { hang: true, sham: true, peep: 'hotel-lamp1' }], ['h-chair', 18.4, 0], ['h-chair', 24.9, 0, { flip: true }], ['h-debris', 21.8, 0],
       // attic
       ['h-dummy', 26, -10], ['h-cases', 30.6, -10], ['h-pigeons', 32.4, -10],
       // what people have painted on the walls

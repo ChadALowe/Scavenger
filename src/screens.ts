@@ -7,6 +7,7 @@ import { LOUDEST, isBlocked, isMuted, level, setLevel, sfx, toggleMute, type Dia
 import type { TuneId } from './sound/tunes';
 import { POCKET, VIEW } from './view';
 import { noteCard } from './cards';
+import { leaveTrial } from './trial';
 
 export interface Screen {
   update(ms: number): void;
@@ -64,6 +65,8 @@ const KEYS: [what: string, keys: string, pad: string, touch: string, there?: (s:
 ];
 const SURE = () => controls.say('Erase progress? Press again', 'Erase progress? Press again', 'Erase all? Tap again');
 
+const again = (s: GameScene): Item => (s.practice ? { text: 'Leave practice', act: leaveTrial } : { text: 'New game', sure: SURE(), act: () => { play(s); s.restart(); } });
+
 export function pauseScreen(s: GameScene): Screen {
   const page = new Page(s), touch = controls.by === 'touch', keys = KEYS.filter(([, , , thumb, there]) => (!there || there(s)) && (!touch || thumb));
   const w = touch ? 572 : 452, h = touch ? 296 : 84 + Math.max(10, keys.length) * 16, x = (VIEW.w - w) / 2, y = (VIEW.h - h) / 2;
@@ -77,7 +80,7 @@ export function pauseScreen(s: GameScene): Screen {
     { text: 'Sound', value: () => (isMuted() ? 'off' : isBlocked() ? controls.say('press a key', 'press a key', 'tap') : 'on'), act: () => s.show(soundScreen) },
     ...(CAN_FILL ? [full] : []),
     ...(s.read.length ? [{ text: 'Notes', value: () => `${s.read.length} of ${s.found.allNotes}`, act: () => s.show(noteCard(s.read, pauseScreen)) }] : []),
-    { text: 'New game', sure: SURE(), act: () => { play(s); s.restart(); } },
+    again(s),
   ], x + 22, y + 52, touch ? 266 : 168, touch ? 35 : 18);
   const kx = x + (touch ? 322 : 232), gap = touch ? 20 : 16;
   keys.forEach(([what, key, pad, thumb], i) => { page.text(kx, y + 50 + i * gap, what, INK.dim); page.text(kx + 80, y + 50 + i * gap, controls.say(key, pad, thumb)); });
@@ -156,7 +159,7 @@ export function resultsScreen(s: GameScene): Screen {
       }
       list ??= new List(page, [
         { text: 'Keep exploring', act: () => { play(s); s.retry(); } },
-        { text: 'New game', sure: SURE(), act: () => { play(s); s.restart(); } },
+        again(s),
       ], x + (touch ? 46 : 64), y + h - (touch ? 90 : 72), touch ? 280 : 190, touch ? 38 : 20);
       list.update();
     },

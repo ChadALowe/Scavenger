@@ -40,6 +40,10 @@ const one = <T>(rnd: Dice, list: readonly T[]) => list[Math.floor(rnd() * list.l
 // --- the theme -------------------------------------------------------------------------
 const THEME = sing('D4:1.5 E4:.5 F4:2 | A4:3 G4 | E4:1.5 F4:.5 G4:2 | D4:4 | D4:1.5 E4:.5 F4 A4 | C5:3 A4 | Bb4:1.5 A4:.5 G4:2 | A4:2 E4:2');
 const ANSWER = sing('D5:1.5 C5:.5 Bb4:2 | C5:1.5 Bb4:.5 G4:2 | A4:2 F4 D4 | A4:1.5 G4:.5 F4 C4 | Bb4:1.5 A4:.5 G4 D4 | A4:2 F4:2 | G4 Bb4 A4 C#5 | D5:4');
+/** The waltz of the hotel. Its guest dances to it as well, but much faster. */
+const FIRST = chords('Dm Dm/C# Dm/C G/B Bb F/A Gm A7 Dm Dm/C# Dm/C G/B Bb Gm A7 Dm'), SECOND = chords('F C/E Dm A/C# Bb F/A Gm C7 F C/E Dm D7/F# Gm Dm/A A7 Dm');
+const TUNE = sing('D5:1.5 E5:.5 F5 | A5:2 G5 | F5:1.5 E5:.5 D5 | B4:2 D5 | D5:1.5 C5:.5 Bb4 | A4:2 C5 | Bb4:1.5 A4:.5 G4 | A4:2 C#5 | D5:1.5 E5:.5 F5 | A5:2 G5 | F5 A5 D6 | B5:2 G5 | D5 F5 Bb5 | Bb5:1.5 A5:.5 G5 | E5 G5 C#5 | D5:3');
+const SONG = sing('A4:2 C5 | G4:3 | F4:2 A4 | E4:3 | D5:2 F5 | C5:3 | Bb4 A4 G4 | G4:2 Bb4 | A4:2 F5 | E5:2 C5 | D5:2 A4 | C5:3 | Bb4:2 D5 | F5:2 D5 | E5 D5 C#5 | D5:3'), HIGH = sing('F5:3 | E5:3 | F5:3 | G5:3 | F5:3 | C5:3 | D5:3 | E5:3 | F5:3 | E5:3 | F5:3 | D5:3 | F5:3 | D5:3 | C#5:3 | D5:3');
 const VERSE = chords('Dm F C G Dm F Gm A'), TURN = chords('Bb C Dm F/A Gm Dm/F A Dm');
 
 const kit = (gain: number, more: Partial<Part> = {}): Part => ({ play: 'kit', gain, send: 0.16, ...more });
@@ -138,9 +142,6 @@ export const TUNES = {
       war: hot(-6.5), toms: hot(-4.5, { pan: 0.3 }), ticks: hot(1, { pan: -0.4 }), bows: { play: 'bows', gain: -5.5, hot: true, send: 0.3 }, brass: { play: 'brass', gain: -16, hot: true, send: 0.4 },
     },
     write(n, play, rnd) {
-      const FIRST = chords('Dm Dm/C# Dm/C G/B Bb F/A Gm A7 Dm Dm/C# Dm/C G/B Bb Gm A7 Dm'), SECOND = chords('F C/E Dm A/C# Bb F/A Gm C7 F C/E Dm D7/F# Gm Dm/A A7 Dm');
-      const TUNE = sing('D5:1.5 E5:.5 F5 | A5:2 G5 | F5:1.5 E5:.5 D5 | B4:2 D5 | D5:1.5 C5:.5 Bb4 | A4:2 C5 | Bb4:1.5 A4:.5 G4 | A4:2 C#5 | D5:1.5 E5:.5 F5 | A5:2 G5 | F5 A5 D6 | B5:2 G5 | D5 F5 Bb5 | Bb5:1.5 A5:.5 G5 | E5 G5 C#5 | D5:3');
-      const SONG = sing('A4:2 C5 | G4:3 | F4:2 A4 | E4:3 | D5:2 F5 | C5:3 | Bb4 A4 G4 | G4:2 Bb4 | A4:2 F5 | E5:2 C5 | D5:2 A4 | C5:3 | Bb4:2 D5 | F5:2 D5 | E5 D5 C#5 | D5:3'), HIGH = sing('F5:3 | E5:3 | F5:3 | G5:3 | F5:3 | C5:3 | D5:3 | E5:3 | F5:3 | E5:3 | F5:3 | D5:3 | F5:3 | D5:3 | C#5:3 | D5:3');
       const k = n - 4, part = k < 0 ? -1 : Math.floor(k / 16), i = k < 0 ? 0 : k % 16, c = k < 0 ? FIRST[0] : (part === 2 ? SECOND : FIRST)[i];
       if (k < 0) { pick(play, 'box', hand(c, 62), n % 2 ? '456' : '465', 3, 0.35, 1.5); if (n > 1) play('low', 0, 'D2', 2.5, 0.4); if (n > 1) return; }
       if (k >= 0) {
@@ -153,6 +154,35 @@ export const TUNES = {
       const end = i % 4 === 3;
       beat(play, 'war', 'd-taiko', end ? 'X..xxx' : one(rnd, ['X..x..', 'X..x.x']), 3, 0.75); beat(play, 'toms', 'd-tom', end ? '..x.xx' : '..x.x.', 3, 0.6); beat(play, 'ticks', 'd-pipe', '..o..x', 3, 0.5); beat(play, 'ticks', 'd-tick', 'xoxoxo', 3, 0.7);
       pick(play, 'bows', hand(c, 38), one(rnd, ['0.2.3.', '012321', '0.2323']), 3, 0.75, 0.3); if (i % 4 === 0) block(play, 'brass', wide(c, 45).slice(0, 2), 0, 2.6, 0.6);
+    },
+  },
+
+  /** Somebody does dance in the ballroom: the same waltz, much too fast, with claws for castanets. */
+  guest: {
+    bpm: 178, beats: 3, room: [2.5, 1.1, 4600], gain: 1.5, bars: 60, from: 4,
+    band: {
+      box: { play: 'box', gain: -1, send: 0.34, pan: 0.25, worn: 24 }, low: { play: 'piano', gain: -8, send: 0.14, pan: -0.1, worn: 12 }, piano: { play: 'piano', gain: -14, send: 0.2, pan: -0.25, worn: 18 },
+      bows: { play: 'bows', gain: -7.5, send: 0.25, pan: 0.2 }, brass: { play: 'brass', gain: -10, send: 0.35 }, glass: { play: 'bell', gain: -6, send: 0.7, pan: 0.45 },
+      war: kit(-9), toms: kit(-4.5, { pan: 0.3 }), claws: kit(0, { pan: -0.4, send: 0.3 }), crash: kit(-6, { send: 0.4 }),
+      fury: hot(-6), sheet: hot(-6.5, { pan: -0.15 }), high: { play: 'bows', gain: -7.5, hot: true, send: 0.3, pan: -0.3 }, over: { play: 'grit', gain: -14, hot: true, send: 0.12, drive: 2.5 },
+    },
+    write(n, play, rnd) {
+      const k = n - 4, part = k < 0 ? -1 : k < 16 ? 0 : k < 32 ? 1 : k < 48 ? 2 : 3, i = k < 0 ? n : k % 16, slip = part === 2 ? 1 : 0; // the third time the record slips by half a tone
+      const up = (c: Chord): Chord => ({ bass: (c.bass + slip) % 12, tones: c.tones.map(t => (t + slip) % 12) }), c = up(k < 0 ? FIRST[0] : (part === 1 ? SECOND : FIRST)[i]);
+      const turn = i % 8 === 6 || i % 8 === 7, last = i % 8 === 7; // two bars of three become three of two: everybody stumbles
+      beat(play, 'war', 'd-taiko', turn ? last ? '..X...' : 'X...X.' : i % 2 ? 'X...o.' : 'X..o..', 3, 0.72); beat(play, 'toms', 'd-tom', turn ? last ? '....xx' : '..x...' : one(rnd, ['..x.x.', '..x.xx', '..x.o.']), 3, 0.55);
+      beat(play, 'claws', 'd-block', part === 3 ? one(rnd, ['x.xxx.xxx.xx', 'xxx.xxx.xxx.', 'x..xx.xxxxxx']) : one(rnd, ['....x...x...', '....xxx.x...', '....x...xxx.', '..xxx...x.x.']), 3, 0.6);
+      if (i % 8 === 0) play('crash', 0, 'd-crash', 3, k < 0 || i ? 0.55 : 0.8);
+      if (k < 0) { pick(play, 'low', hand(c, 38), '0.....', 3, 0.7, 2); if (n > 1) for (const at of [1, 2]) block(play, 'piano', near(c, 57), at, 0.4, 0.5); if (n === 3) pick(play, 'box', [74, 76, 77, 79, 81, 82, 85], '.0123456', 3, 0.5, 0.8); return; }
+      play('low', 0, above(c.bass, 38), turn ? 1.8 : 0.9, 0.7);
+      if (!turn) for (const at of [1, 2]) block(play, 'piano', near(c, 57), at, 0.35, at === 1 ? 0.55 : 0.45); else for (const at of last ? [1] : [0, 2]) { block(play, 'piano', near(c, 57), at, 0.8, 0.62); play('low', at, above(c.bass, 38), 0.9, 0.7); }
+      if (part === 0 || part === 2) { line(play, 'box', TUNE, i, 0.66, slip); pick(play, 'bows', hand(c, 50), one(rnd, ['0.2.3.', '0.2323']), 3, 0.6, 0.22); }
+      if (part === 1) { line(play, 'brass', SONG, i, 0.66); pick(play, 'box', hand(c, 62), one(rnd, ['.4.5.6', '456465', '4.5.6.']), 3, 0.4, 0.8); }
+      if (part === 2) line(play, 'brass', SONG.map((_, b) => [[0, near(up(FIRST[b]), 57)[b % 2 ? 1 : 0], 2.8]]), i, 0.55);
+      if (part === 3) { if (i % 4 === 0) block(play, 'brass', [50, 56, 62], 0, 0.6, 0.75); if (i % 4 === 2) block(play, 'brass', [51, 57, 63], 1, 1.6, 0.7); if (i > 7) line(play, 'box', TUNE, i, 0.6, 12); pick(play, 'bows', [50, 51, 53, 56, 57], i % 2 ? '012343' : '0.1.0.', 3, 0.66, 0.22); }
+      if (rnd() < 0.5) play('glass', Math.floor(rnd() * 6) / 2, one(rnd, near(c, 86)), 2, 0.32);
+      beat(play, 'fury', 'd-kick', turn ? last ? '..x...' : 'x...x.' : 'x..x..', 3, 0.7); beat(play, 'fury', 'd-taiko', last ? 'x.xxxx' : 'x.xx.x', 3, 0.6); beat(play, 'sheet', 'd-sheet', turn ? last ? '..X.xx' : 'X...X.' : '..x.x.', 3, 0.7);
+      pick(play, 'high', hand(c, 62), i % 2 ? '123454321234' : '121312141213', 3, 0.66, 0.14); pick(play, 'over', [above(c.bass, 38), above(c.bass, 38) + 12], turn ? last ? '..0...' : '0...0.' : '0.00.0', 3, 0.75, 0.24);
     },
   },
 
@@ -197,6 +227,36 @@ export const TUNES = {
       if (rnd() < 0.4) play('bell', Math.floor(rnd() * 12) / 3, one(rnd, near(c, 86)), 2, 0.3);
       beat(play, 'war', 'd-taiko', i % 4 === 3 ? 'X..x..x.xxxx' : 'X.....x..x..', 4, 0.75); beat(play, 'hands', 'd-hand', one(rnd, ['X.xx.xX.x.xx', 'X.x.xxX.xx.x']), 4, 0.72); beat(play, 'slap', 'd-slap', '...X.....X.o', 4, 0.7); beat(play, 'rush', 'd-shake', 'xoxxoxxoxxox', 4, 0.7);
       pick(play, 'bows', [38, 44, 45, 50, 56], one(rnd, ['0.0.1.0.0.2.', '0.3.1.0.3.2.']), 4, 0.75, 0.3);
+    },
+  },
+
+  /** What grows creeps, in steps of two, two and three, and the longer it lasts the higher it climbs. */
+  begonias: {
+    bpm: 276, beats: 7, room: [3, 1.15, 4300], gain: 0.5, bars: 44, from: 4,
+    band: {
+      marimba: { play: 'marimba', gain: -1.5, send: 0.2, pan: -0.28 }, kalimba: { play: 'kalimba', gain: -3.5, send: 0.3, pan: 0.3, echo: [3.5, 0.2] }, bass: { play: 'round', gain: -8, send: 0.06 }, choir: { play: 'choir', gain: -15.5, send: 0.55 },
+      cello: { play: 'cello', gain: -10.5, send: 0.35, pan: 0.12 }, flute: { play: 'flute', gain: -8.5, send: 0.5, pan: -0.12 },
+      war: kit(-7.5), hands: kit(-2.5, { pan: -0.25 }), slap: kit(-4, { pan: 0.3 }), rush: kit(0.5, { pan: 0.4 }), deep: kit(-7, { send: 0.35 }), crash: kit(-5, { send: 0.4 }),
+      fury: hot(-6), barrel: hot(-10, { pan: 0.25 }), bows: { play: 'bows', gain: -7.5, hot: true, send: 0.3, pan: 0.2 }, over: { play: 'grit', gain: -13.5, hot: true, send: 0.12, drive: 2.5 }, saw: { play: 'saw', gain: -12, hot: true, send: 0.55, pan: -0.25 },
+    },
+    write(n, play, rnd) {
+      const STEM = [38, 39, 42, 44, 45, 46, 49, 50, 51, 54, 56, 57], CREEP = ['0.1.0.2', '0.1.3.2', '0.4.3.1', '0.2.4.5'], VINE = sing('D4:4 Eb4:3 | F#4:7 | Eb4:4 D4:3 | A3:7 | D4:4 F#4:3 | G#4:4 A4:3 | Bb4:4 A4:3 | F#4:7'), BLOOM = sing('A5:4 Bb5:3 | A5:2 G#5:2 F#5:3 | A5:4 C#6:3 | Bb5:7 | A5:4 G#5:3 | F#5:2 Eb5:2 F#5:3 | G#5:4 Bb5:3 | A5:7');
+      const k = n - 4, part = k < 0 ? -1 : Math.floor(k / 8), i = k < 0 ? n : k % 8, end = i % 4 === 3, up = part === 2 ? [0, 0, 1, 1, 3, 3, 4, 5][i] : 0, calm = part === 3;
+      beat(play, 'war', 'd-taiko', k < 0 ? (n < 2 ? 'X......' : 'X.x.x..') : end ? 'X.x.xxx' : one(rnd, ['X...x..', 'X...x.x']), 7, 0.75); beat(play, 'rush', 'd-shake', 'xoxoxoo', 7, 0.62);
+      if (k >= 0 || n > 1) beat(play, 'hands', 'd-hand', one(rnd, ['x.xxx.xxx.xoxo', 'x.xoxxx.x.xxxo', 'xox.x.xxxox.xx']), 7, 0.6);
+      if (i === 0) play('crash', 0, 'd-crash', 7, 0.6);
+      if (i % 4 === 0) play('deep', 0, 'd-deep', 7, 0.6);
+      if (k < 0) { if (n > 1) pick(play, 'marimba', STEM, CREEP[n - 2], 7, 0.6, 1); return; }
+      beat(play, 'slap', 'd-slap', end ? '..X.X.x' : '..x...x', 7, 0.6);
+      pick(play, 'marimba', STEM.map(x => x + up + (part % 2 ? 12 : 0)), CREEP[i % 4], 7, 0.68, 1);
+      if (!calm) { play('bass', 0, 38 + up, 1.7, 0.75); play('bass', 2, 38 + up, 0.9, 0.55); play('bass', 4, (end ? 39 : 38) + up, 1.7, 0.7); if (rnd() < 0.6) play('bass', 6, 45 + up, 0.8, 0.5); }
+      if (part === 0 || part === 2) line(play, 'cello', VINE, i, 0.66, up);
+      if (part === 1 || part === 4) { line(play, 'flute', BLOOM, i, 0.66); if (i % 2 === 0) block(play, 'choir', [57, 61, 66].map(x => x + (i % 4 ? 1 : 0)), 0, 13, 0.6); }
+      if (calm) { pick(play, 'kalimba', [62, 66, 68, 69, 73, 74, 78, 80, 81], one(rnd, ['0.2.4.6.7.5.3.', '1.3.5.7.8.6.4.', '0.3.1.4.2.5.6.']), 7, 0.6, 3); if (i % 2 === 0) block(play, 'choir', [50 + i / 2, 57 + i / 2, 63 + i / 2], 0, 13, 0.66); }
+      if (part === 4) line(play, 'cello', VINE, i, 0.6, -12);
+      beat(play, 'fury', 'd-kick', 'x.x.x.x', 7, 0.65); beat(play, 'fury', 'd-tom', end ? 'x.xxx.xxxxxxxx' : 'x..xx..xx.x.xx', 7, 0.55); beat(play, 'barrel', 'd-barrel', end ? '..X.X.X' : '..X.X..', 7, 0.7);
+      pick(play, 'bows', [62, 63, 66, 68, 69].map(x => x + up), i % 2 ? '01020103021324' : '01020103010203', 7, 0.7, 0.5); pick(play, 'over', STEM.map(x => x + up), CREEP[i % 4].replaceAll('.', '0'), 7, 0.75, 0.6);
+      if (part === 1 || part === 4) line(play, 'saw', BLOOM, i, 0.55); else if (i % 2 === 0) line(play, 'saw', sing('D6:7'), 0, 0.45, i % 4 ? 1 : 0);
     },
   },
 

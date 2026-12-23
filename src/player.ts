@@ -414,7 +414,7 @@ export class Player extends Mover {
       const speed = p.kind === 'bullet' ? -460 / (Math.hypot(p.vx, p.vy) || 1) : 0;
       if (speed) { p.vx *= speed; p.vy *= speed; } else { p.vx = this.facing * 460; p.vy = 0; }
       p.g = 0; p.damage = sender ? 6 : 4; p.life = 900;
-      if (sender && p.kind !== 'wave') { p.homing = true; p.life = 1500; }
+      if ((sender || p.kind === 'glass') && p.kind !== 'wave') { p.homing = true; p.life = 1500; } // crystals belong to their lamp
       if (sender > 1) this.load(2);
       this.scene.freeze(70);
       this.scene.burst(p.x, p.y, 8, 0xffffff, 160);

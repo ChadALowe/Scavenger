@@ -28,7 +28,7 @@ export class Hud {
   private gain = 0;
   private gainFor = 0; // ms left of showing it
   private readonly card: { main: Txt; sub: Txt; rules: Img[]; t: number };
-  private readonly boss: { frame: Phaser.GameObjects.NineSlice; name: Txt; w: number };
+  private readonly boss: { frame: Phaser.GameObjects.NineSlice; name: Txt; w: number; /** ms it has been there. */ t: number };
   private readonly prompt: { key: Img; letter: Txt; text: Txt };
   private readonly mend: { key: Img; letter: Txt }; // the button for a field kit
   private readonly quiet: Txt;
@@ -55,7 +55,7 @@ export class Hud {
     };
     this.boss = {
       frame: s.add.nineslice(0, VIEW.h - 26, 'ui', 'bar', 340, 14, 5, 5, 5, 5).setOrigin(0).setScrollFactor(0).setDepth(10.4),
-      name: pinned(s, 0, VIEW.h - 40, 'Salvage machine', 'text', INK.bright).setOrigin(0.5, 0), w: 340,
+      name: pinned(s, 0, VIEW.h - 40, '', 'text', INK.bright).setOrigin(0.5, 0), w: 340, t: 0,
     };
     this.prompt = { key: addProp(s, 'key', 0, 0).setDepth(4.9), letter: label(s, 0, 0, 'E', 'text', INK.bright).setOrigin(0.5).setDepth(5), text: label(s, 0, 0, '', 'text', INK.bright).setOrigin(0, 0.5).setDepth(5) };
     this.mend = { key: addProp(s, 'key', 0, 13).setScrollFactor(0).setDepth(11), letter: pinned(s, 0, 13, 'E', 'text', INK.bright, 11.1).setOrigin(0.5) };
@@ -143,8 +143,10 @@ export class Hud {
     // Boss
     const boss = s.boss && !s.boss.dead ? s.boss : null;
     this.boss.frame.setVisible(!!boss); this.boss.name.setVisible(!!boss);
+    this.boss.t = boss ? this.boss.t + dt : 0;
     if (boss) {
-      const all = this.boss.w - 8, w = Math.ceil(all * clamp(boss.hp / boss.maxHp, 0, 1)), x = VIEW.w / 2 - all / 2, y = VIEW.h - 22;
+      this.boss.name.setText(boss.title);
+      const all = this.boss.w - 8, w = Math.ceil(all * clamp(boss.hp / boss.maxHp, 0, clamp(this.boss.t / 900 - 0.2, 0, 1))), x = VIEW.w / 2 - all / 2, y = VIEW.h - 22;
       g.fillStyle(0x943039).fillRect(x, y, w, 6).fillStyle(0xc8564c).fillRect(x, y, w, 2);
       g.fillStyle(0x0b0d10).fillRect(x + all / 2, y, 1, 6); // it gets angry at half health
     }

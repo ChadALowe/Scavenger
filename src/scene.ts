@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { controls } from './controls';
 import { STEP, type Ledge } from './body';
 import { AREAS, ARENA, CAMPS, WORLD, areaAt, gather, shift } from './level';
-import { Boss, spawn, type Enemy } from './enemies';
+import type { Enemy, Titan } from './enemy';
+import { Boss, spawn } from './enemies';
 import type { Kind } from './areas/area';
 import { Player } from './player';
 import { TILE, clamp, hits, px, type Box, type Rect } from './geom';
@@ -16,6 +17,7 @@ import { Score } from './score';
 import { POCKET, UPRIGHT, VIEW } from './view';
 import { Campfire, addSprite, loadArt, setPose, type Pose, type Sheet } from './art';
 import { SAVE_KEY, fresh, handOver, loadSave, writeSave, type Save } from './save';
+import { trial } from './trial';
 import { statsFor, type Stats } from './upgrades';
 import { Hud } from './hud';
 import { CAN_FILL, clockText, fullScreen, pauseScreen, resultsScreen, startScreen, type Screen } from './screens';
@@ -30,7 +32,7 @@ import { BOMBS, SCATTER, type Gear } from './weapons';
 
 export interface Shot {
   x: number; y: number; w: number; h: number; vx: number; vy: number; g: number;
-  friendly: boolean; damage: number; life: number; kind: 'bullet' | 'junk' | 'wave' | 'canister' | 'breach' | 'spore' | 'pellet' | 'bottle';
+  friendly: boolean; damage: number; life: number; kind: 'bullet' | 'junk' | 'wave' | 'canister' | 'breach' | 'spore' | 'pellet' | 'bottle' | 'glass';
   /** Who fired it, and whether it now chases them. */
   owner?: Enemy; homing?: boolean;
   /** Set for shots that go through people: everyone hit so far. */
@@ -43,11 +45,16 @@ export interface Shot {
   fuse?: number; on?: Ledge | null;
 }
 const FUSE = 650, BLAST = 45; // ms, px
+const WRECK = 2.28; // how far in front a fallen boss lies: behind everyone who walks past
 const inBarrel = (p: Shot) => p.muzzle !== undefined && (p.muzzle - p.x) * p.vx > 0;
 interface Foe { id: string; kind: Kind; x: number; y: number; from: number; to: number } // px
-interface LiveFight { id: string; room: Rect; gates: Box[]; waves: Foe[][]; state: 'waiting' | 'on' | 'done'; wave: number; foes: Enemy[]; rest: number }
-interface Corpse { img: Phaser.GameObjects.Image; x: number; y: number; vy: number; facing: number; t: number; ms: number }
-interface Boom { x: number; y: number; t: number; tag: 'boom' | 'powder'; facing: number; img: Phaser.GameObjects.Image }
+interface LiveFight { id: string; area: string; boss: boolean; room: Rect; gates: Box[]; waves: Foe[][]; state: 'waiting' | 'on' | 'done'; wave: number; foes: Enemy[]; rest: number }
+interface Corpse { img: Phaser.GameObjects.Image; x: number; y: number; vy: number; facing: number; t: number; ms: number; look: (k: number) => Pose; stays: boolean; lies: number }
+/** Explosions and the like: a picture that plays once. Its ms, and the sheet if it is not `fx`. */
+const BOOMS = { boom: [420, 'fx'], powder: [260, 'fx'], burst: [220, 'chandelier-drop'] } as const;
+interface Boom { x: number; y: number; t: number; tag: keyof typeof BOOMS; facing: number; img: Phaser.GameObjects.Image }
+/** Somebody who only passes through, and is gone once `update` says no. */
+export interface Passer { update(dt: number): boolean; draw(): void; destroy(): void }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; color: number; size: number }
 /** A piece of scrap flying out of something and then into the hero's pocket. */
 interface Bit { x: number; y: number; vx: number; vy: number; t: number; amount: number; img: Phaser.GameObjects.Image }
@@ -61,11 +68,15 @@ const SECRETS = gather(a => a.secrets, (b, a, id) => ({ id, rect: px(shift(b, a)
 export class GameScene extends Phaser.Scene {
   player!: Player;
   world!: World;
-  save: Save = loadSave() ?? fresh();
+  /** Only trying out a boss: see trial.ts. */
+  private readonly start = trial();
+  save: Save = this.start ?? loadSave() ?? fresh();
   stats: Stats = statsFor(this.save.upgrades);
   enemies: Enemy[] = [];
   shots: Shot[] = [];
-  boss?: Boss;
+  /** Whichever boss is awake. */
+  boss?: Titan;
+  private tries = 0; // how often it has beaten the hero, up to 2
   won = false;
   /** A menu that is open. The game stands still behind it. */
   screen: Screen | null = null;
@@ -98,6 +109,7 @@ export class GameScene extends Phaser.Scene {
   private drawn = 0; // game time when the last picture was drawn
   private sparks: Spark[] = [];
   private corpses: Corpse[] = [];
+  passers: Passer[] = [];
   private bits: Bit[] = [];
   private booms: Boom[] = [];
   /** The boss, walking by far away. */
@@ -154,6 +166,7 @@ export class GameScene extends Phaser.Scene {
     const given = handOver(this.save);
     this.begin();
     if (given) this.hud.title('Welcome back', `You now have a pipe hammer and a shotgun. ${controls.say('Q changes', 'The left bumper changes', 'The small button beside Attack changes')} weapons.`);
+    else if (this.practice) this.hud.title('Practice', 'Right before a boss. Nothing is saved.');
     else if (this.save.ms > 5000) this.hud.title('Welcome back', `${clockText(this.save.ms)} played.${controls.say(' Esc opens the menu.', ' Start opens the menu.', '')}`);
     if (POCKET || this.isNew) { this.born = 1000; this.follow(0); this.show(startScreen); } // with the level behind it, not a black screen
 
@@ -181,6 +194,7 @@ export class GameScene extends Phaser.Scene {
   }
   /** Nobody has played this save yet. */
   get isNew() { return !this.save.ms; }
+  get practice() { return !!this.start; }
   prologue() { this.show(tale(PROLOGUE, 'tale', s => s.close())); }
   private get playing() { return !this.screen && this.deadFor < 0 && !this.won; }
   /** The hero is down, and will wake up at the last camp. */
@@ -232,10 +246,11 @@ export class GameScene extends Phaser.Scene {
     this.player?.destroy();
     for (const e of this.enemies) e.destroy();
     for (const o of [...this.corpses, ...this.bits, ...this.booms, ...this.shotSprites.values()]) ('img' in o ? o.img : o).destroy();
+    for (const o of this.passers) o.destroy();
     this.fixtures?.destroy();
     this.hazards?.destroy(); this.hazards = new Hazards(this);
     this.omen?.img.destroy(); this.omen = null;
-    this.enemies = []; this.shots = []; this.sparks = []; this.corpses = []; this.bits = []; this.booms = [];
+    this.enemies = []; this.shots = []; this.sparks = []; this.corpses = []; this.bits = []; this.booms = []; this.passers = [];
     this.shotSprites.clear();
     this.boss = undefined;
     this.won = false;
@@ -252,10 +267,20 @@ export class GameScene extends Phaser.Scene {
     const start = CAMPS[this.campIndex];
     this.player = new Player(this, start.x * TILE, start.y * TILE);
     for (const f of FOES) if (!this.cleared.has(f.id)) this.addFoe(f);
-    this.fights = gather(a => a.fights, (f, a, id) => ({
-      id: `fight:${id}`, room: px(shift(f.room, a)), gates: f.gates.map(g => shift(g, a)), state: this.cleared.has(`fight:${id}`) ? 'done' as const : 'waiting' as const, wave: 0, foes: [], rest: 0,
-      waves: f.waves.map((w, i) => w.map(([kind, x, y, from, to], j) => ({ id: `foe:${id}:${i}.${j}`, kind, x: (x + a.x) * TILE, y: y * TILE, from: (from + a.x) * TILE, to: (to + a.x) * TILE }))),
-    }));
+    this.fights = gather(a => a.fights, (f, a, id): LiveFight => {
+      const last = f.waves.length - 1, boss = !!f.boss, won = this.cleared.has(`fight:${id}`), slain = this.taken.has(`boss:${a.id}`);
+      return {
+        id: `fight:${id}`, area: a.id, boss, room: px(shift(f.room, a)), gates: f.gates.map(g => shift(g, a)), foes: [], rest: 0,
+        // Whoever won this fight before there was a boss in it only has the boss left. So has whoever has met it.
+        state: won && (!boss || slain) ? 'done' : 'waiting', wave: boss && (won || this.taken.has(`met:${a.id}`)) ? last - 1 : -1,
+        waves: f.waves.map((w, i) => w.map(([kind, x, y, from, to], j) => ({ id: boss && i === last ? `boss:${a.id}` : `foe:${id}:${i}.${j}`, kind, x: (x + a.x) * TILE, y: y * TILE, from: (from + a.x) * TILE, to: (to + a.x) * TILE }))),
+      };
+    });
+    for (const f of this.fights) if (f.boss) {
+      const [{ id, kind, x, y }] = f.waves[f.waves.length - 1], slain = this.taken.has(id);
+      this.scenery.mask(f.area, !slain);
+      if (slain) this.corpses.push({ img: addSprite(this, kind, ['wreck', 0], WRECK), x, y, vy: 0, facing: 1, t: 1, ms: 1, look: () => ['wreck', 0], stays: true, lies: 0 });
+    }
     this.cam = this.cameraTarget();
     this.area = '';
   }
@@ -275,7 +300,7 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
   /** Something to stand on that stays put. */
-  firmAt(x: number, y: number) { return this.solidAt(x, y) || this.world.ledges.some(l => l.still && x >= l.x && x < l.x + l.w && y >= l.y && y < l.y + 12); }
+  firmAt(x: number, y: number) { return this.solidAt(x, y) || this.world.ledges.some(l => l.still && l.on && x >= l.x && x < l.x + l.w && y >= l.y && y < l.y + 12); }
   private addFoe(f: Foe) {
     const e = spawn(f.kind, this, f.x, f.y, f.from, f.to);
     e.id = f.id;
@@ -329,7 +354,7 @@ export class GameScene extends Phaser.Scene {
 
   // --- what happens to things --------------------------------------------------
   /** Only the picture of an explosion. */
-  boom(x: number, y: number, tag: Boom['tag'], facing = 1) { this.booms.push({ x, y, t: 0, tag, facing, img: addSprite(this, 'fx', [tag, 0], 2.64) }); }
+  boom(x: number, y: number, tag: Boom['tag'], facing = 1) { this.booms.push({ x, y, t: 0, tag, facing, img: addSprite(this, BOOMS[tag][1], [tag, 0], 2.64) }); }
   /** An explosion. Everyone near feels it, except the hero when it is their own doing. */
   blast(x: number, y: number, own: boolean) {
     const near = (r: Rect) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)) < BLAST;
@@ -366,14 +391,25 @@ export class GameScene extends Phaser.Scene {
     return any;
   }
 
-  /** Plays the death animation where the enemy fell, then fades it out, and pays for it once. */
+  /** Plays the death animation where the enemy fell, then fades it out unless something remains of it, and pays for it once. */
   foeDied(e: Enemy, img: Phaser.GameObjects.Image, ms: number) {
-    this.corpses.push({ img, x: e.cx, y: e.feet, vy: 0, facing: e.facing, t: 0, ms });
+    if (e.remains) img.setDepth(WRECK);
+    this.corpses.push({ img, x: e.cx, y: e.feet, vy: 0, facing: e.facing, t: 0, ms, look: k => e.corpse(k), stays: e.remains, lies: e.lies });
+    if (!e.id) return; // one that another has let out
     this.beaten.add(e.id);
-    if (e.id && this.take(e.id)) this.spill(e.cx, e.cy, e.worth);
+    if (this.take(e.id)) this.spill(e.cx, e.cy, e.worth);
   }
   playerDied() { this.deadFor = 0; this.bench = this.note = null; this.save.deaths++; this.unsaved ||= 1; }
-  bossDied() {
+  bossDied(who: Titan) {
+    const fight = this.fights.find(f => f.foes.includes(who));
+    if (fight) { // one of those on the way: it stays beaten, even if the hero never gets to the next camp
+      this.boss = undefined;
+      if (who.calls[1]) this.call(who.calls[1]);
+      this.cleared.add(fight.id);
+      this.save.cleared = [...this.cleared];
+      this.store();
+      return;
+    }
     this.won = true;
     this.shots = [];
     for (const e of [...this.enemies]) if (!e.dead) e.pierce(99, 1, 0); // its magpies fall with it
@@ -443,6 +479,7 @@ export class GameScene extends Phaser.Scene {
     this.moveShots(dt / 1000);
     this.hazards.step(dt);
     this.moveLoose(dt);
+    this.passers = this.passers.filter(o => o.update(dt) || o.destroy());
     this.moveOmen(dt);
     if (p.state !== 'dead') this.look();
   }
@@ -494,7 +531,7 @@ export class GameScene extends Phaser.Scene {
       this.fixtures!.shut([ARENA.door]);
       this.boss = new Boss(this, ARENA.start * TILE, ARENA.floor * TILE, ARENA.left * TILE, ARENA.right * TILE);
       this.enemies.push(this.boss);
-      this.call('nine');
+      this.greet(this.boss);
       if (fetchTale(this, [...EPILOGUE, VISIT])) this.load.start(); // to have them ready when it falls
       this.shake(5, 300);
       sfx('shutter', ARENA.door[0] * TILE);
@@ -502,12 +539,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** The radio speaks up, once. If the hero falls before it has finished, it says so again. */
-  private call(id: Call) { if (!this.taken.has(`radio:${id}`)) this.radio.say(id, CALLS[id], () => this.take(`radio:${id}`)); }
+  call(id: Call) { if (!this.taken.has(`radio:${id}`)) this.radio.say(id, CALLS[id], () => this.take(`radio:${id}`)); }
 
   private runFights(dt: number) {
     for (const f of this.fights) {
       if (f.state === 'waiting' && hits(this.player.rect, f.room) && this.player.state !== 'dead') {
-        f.state = 'on'; f.wave = -1; f.rest = 500;
+        f.state = 'on'; f.rest = 500;
         for (const g of f.gates) this.world.grid.fill(g);
         this.fixtures!.shut(f.gates);
         this.shake(4, 220);
@@ -517,6 +554,7 @@ export class GameScene extends Phaser.Scene {
       if (f.state !== 'on' || f.foes.some(e => !e.dead)) continue;
       if ((f.rest -= dt) > 0) continue;
       f.wave++; f.rest = 700;
+      if (f.boss && f.wave === f.waves.length - 1) { this.wake(f); continue; }
       if (f.wave < f.waves.length) {
         f.foes = f.waves[f.wave].map(foe => { const e = this.addFoe(foe); e.arrive(); this.burst(e.cx, e.cy, 16, 0x6b7778, 170); return e; });
         if (f.wave) sfx('drums', undefined, 0.6);
@@ -530,6 +568,24 @@ export class GameScene extends Phaser.Scene {
       for (const g of f.gates) sfx('chain', g[0] * TILE);
       sfx('victory');
     }
+  }
+
+  /** What Ada has to say about a boss. */
+  greet(who: Titan) {
+    this.call(who.calls[0]);
+    if (who.calls[2] && this.tries > 1) this.call(who.calls[2]);
+  }
+
+  /** The last wave of some fights was part of the room all along. */
+  private wake(f: LiveFight) {
+    this.tries = this.take(`met:${f.area}`) ? 0 : this.take(`again:${f.area}`) ? 1 : 2;
+    this.scenery.mask(f.area, false);
+    this.world.unmask(f.area);
+    this.boss = this.addFoe(f.waves[f.wave][0]) as Titan;
+    f.foes = [this.boss];
+    if (!this.boss.later) this.greet(this.boss);
+    this.shake(5, 300);
+    sfx('drums', undefined, 0.8);
   }
 
   private moveShots(s: number) {
@@ -552,6 +608,7 @@ export class GameScene extends Phaser.Scene {
       const inside = inBarrel(p);
       if (p.friendly && !inside && this.strike(r, Math.sign(p.vx))) { p.life = 0; continue; }
       if (p.kind === 'spore' && !p.friendly && this.sow(p, r, s)) { p.life = 0; continue; }
+      if (p.kind === 'glass' && !p.friendly && this.smash(p, r)) continue;
       if (!inside && this.solidAt(p.x, p.y)) { p.life = 0; this.burst(p.x, p.y, 4, 0x9aa0a6, 90); continue; }
       if (p.friendly) {
         const e = this.enemies.find(e => !e.dead && hits(r, e.rect));
@@ -559,6 +616,17 @@ export class GameScene extends Phaser.Scene {
       } else if (hits(r, this.player.rect) && this.player.hurt(p.damage, p.x) && p.kind !== 'wave') p.life = 0;
     }
     this.shots = this.shots.filter(p => p.life > 0);
+  }
+
+  /** A crystal breaks on whatever it meets. A shot breaks it in the air. True when it is gone. */
+  private smash(p: Shot, r: Rect) {
+    const mine = this.shots.find(o => o.friendly && o.life > 0 && o.kind !== 'bottle' && Math.abs(o.x - p.x) < 15 && Math.abs(o.y - p.y) < 20), down = this.solidAt(p.x, p.y + 6);
+    if (!mine && !down && !this.solidAt(p.x, p.y) && !(hits(r, this.player.rect) && this.player.hurt(p.damage, p.x))) return false;
+    p.life = 0;
+    if (mine && !mine.struck) mine.life = 0;
+    this.boom(p.x, down ? Math.floor((p.y + 6) / TILE) * TILE : p.y, 'burst', p.vx < 0 ? -1 : 1);
+    sfx('crystal', p.x);
+    return true;
   }
 
   /** A spore bursts into a cloud on whatever it meets. A shot pops it in the air. True when it is gone. */
@@ -628,7 +696,7 @@ export class GameScene extends Phaser.Scene {
       c.t += dt;
       if (this.firmAt(c.x, c.y + 1)) c.vy = 0;
       else for (let left = (c.vy = Math.min(T.maxFall, c.vy + T.gravity * s)) * s; left > 0 && !this.firmAt(c.x, c.y + 1); left--) c.y += Math.min(1, left);
-      if (c.t > c.ms + 1800) c.img.destroy();
+      if (c.t > c.ms + 1800 && !c.stays) c.img.destroy();
     }
     this.corpses = this.corpses.filter(c => c.img.active);
     for (const b of this.bits) {
@@ -643,7 +711,7 @@ export class GameScene extends Phaser.Scene {
       if (b.t > 420 && d < 20) { this.gain(b.amount); b.img.destroy(); sfx('scrap', b.x); }
     }
     this.bits = this.bits.filter(b => b.img.active);
-    for (const b of this.booms) if ((b.t += dt) > (b.tag === 'boom' ? 420 : 260)) b.img.destroy();
+    for (const b of this.booms) if ((b.t += dt) > BOOMS[b.tag][0]) b.img.destroy();
     this.booms = this.booms.filter(b => b.img.active);
   }
 
@@ -663,13 +731,13 @@ export class GameScene extends Phaser.Scene {
     const p = this.player, { w } = VIEW;
     /** Keep the view between two places, or in the middle if it is wider than what lies between them. Never beyond the world. */
     const within = (x: number, from: number, to: number) => clamp(to - from <= w ? (from + to - w) / 2 : clamp(x, from, to - w), 0, WORLD.w * TILE - w);
-    if (this.boss) return { x: within(p.cx - w / 2, (ARENA.left - 1) * TILE, (ARENA.right + 1) * TILE), y: ARENA.floor * TILE - 280 };
-    const area = areaAt(p.cx / TILE), room = this.fights.find(f => f.state === 'on')?.room;
+    if (this.boss instanceof Boss) return { x: within(p.cx - w / 2, (ARENA.left - 1) * TILE, (ARENA.right + 1) * TILE), y: ARENA.floor * TILE - 280 };
+    const area = areaAt(p.cx / TILE), fight = this.fights.find(f => f.state === 'on'), room = fight?.room;
     let x = within(p.cx + p.facing * 55 - w / 2, 0, WORLD.w * TILE);
     let y = clamp(p.cy - 210, area.rows[0] * TILE, area.rows[1] * TILE - VIEW.h);
     if (room) {
       x = within(x, room.x, room.x + room.w);
-      if (room.h > VIEW.h) y = clamp(y, room.y, room.y + room.h - VIEW.h);
+      if (room.h > VIEW.h) y = clamp(y, room.y, room.y + room.h - VIEW.h); else if (fight!.boss) y = room.y + (room.h - VIEW.h) / 2; // all of it, up to the ceiling
     }
     return { x, y };
   }
@@ -689,7 +757,7 @@ export class GameScene extends Phaser.Scene {
     const loop = (ms: number) => (this.clock / ms) % 1, { kind, friendly } = p;
     // A returned bullet keeps its wide shape; the hero's own shots are 4px tall.
     const [sheet, pose]: [Sheet, Pose] = kind === 'canister' ? ['fx', friendly ? ['canister', loop(260)] : p.fuse === undefined ? ['drop', 0] : ['lit', loop(130)]]
-      : kind === 'spore' ? ['spores', ['spore', loop(240)]] : kind === 'bottle' ? ['thrown', ['bottle', loop(240)]] : kind === 'pellet' ? ['thrown', ['pellet', loop(80)]]
+      : kind === 'spore' ? ['spores', ['spore', loop(240)]] : kind === 'bottle' ? ['thrown', ['bottle', loop(240)]] : kind === 'pellet' ? ['thrown', ['pellet', loop(80)]] : kind === 'glass' ? ['chandelier-drop', ['fly', loop(240)]]
       : ['shots', kind === 'junk' && !friendly ? ['junk', loop(240)] : kind === 'wave' ? ['wave', loop(200)] : kind === 'breach' ? ['breach', loop(120)] : !friendly ? ['slug', loop(140)] : p.h > 4 ? ['returned', 0] : ['bullet', 0]];
     let img = this.shotSprites.get(p);
     if (!img) this.shotSprites.set(p, img = addSprite(this, sheet, pose, 2.6));
@@ -713,11 +781,12 @@ export class GameScene extends Phaser.Scene {
     }
     this.player.draw();
     this.hazards.draw();
+    for (const o of this.passers) o.draw();
     for (const c of this.corpses) {
-      setPose(c.img, ['death', c.t / c.ms], c.x, c.y, c.facing);
-      c.img.clearTint().setAlpha(clamp(1 - (c.t - c.ms - 1200) / 600, 0, 1));
+      setPose(c.img, c.look(Math.min(1, c.t / c.ms)), c.x, c.y - c.lies, c.facing);
+      c.img.clearTint().setAlpha(c.stays ? 1 : clamp(1 - (c.t - c.ms - 1200) / 600, 0, 1));
     }
-    for (const b of this.booms) setPose(b.img, [b.tag, b.t / (b.tag === 'boom' ? 420 : 260)], b.x, b.y, b.facing);
+    for (const b of this.booms) setPose(b.img, [b.tag, b.t / BOOMS[b.tag][0]], b.x, b.y, b.facing);
     for (const b of this.bits) b.img.setPosition(Math.round(b.x), Math.round(b.y)).setVisible(b.t > 0);
     for (const [p, img] of this.shotSprites) if (p.life <= 0 || !this.shots.includes(p)) { img.destroy(); this.shotSprites.delete(p); }
     for (const p of this.shots) this.drawShot(p);

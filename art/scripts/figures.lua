@@ -1,11 +1,12 @@
 -- Helpers for drawing figures out of limbs and plates, one image per layer and frame:
 --   local F = dofile(ROOT .. "/art/scripts/figures.lua")(ROOT, ONLY)
--- Positions are px from the figure's feet: x to the front (right), y up, angles anticlockwise. F.build sets where the feet are on the canvas.
+-- Positions are px from the figure's feet: x to the front (right), y up, angles anticlockwise. F.build sets where the feet are on the canvas, F.feet does it for a single picture.
 return function(ROOT, ONLY)
   local L = dofile(ROOT .. "/art/scripts/lib.lua")
   local R, INK = L.ramp, L.INK
   local HOT, CORE, DIM = R.alarm[3], R.glow[2], R.alarm[2]
   local OX, OY = 0, 0
+  local function feet(x, y) OX, OY = x, y end
   local function X(x) return OX + x end
   local function Y(y) return OY - y end
   local function rad(a) return a * math.pi / 180 end
@@ -54,7 +55,7 @@ return function(ROOT, ONLY)
   end
   local function build(name, w, h, ox, oy, layerNames, anims, draw)
     if ONLY and ONLY ~= "" and ONLY ~= name then return end
-    OX, OY = ox, oy
+    feet(ox, oy)
     local spr = Sprite(w, h, ColorMode.RGB)
     spr:setPalette(L.palette)
     local layers, ranges, n = {}, {}, 0
@@ -69,7 +70,7 @@ return function(ROOT, ONLY)
         for _, ln in ipairs(layerNames) do im[ln] = Image(w, h, ColorMode.RGB) end
         draw(im, pose)
         for ln, img in pairs(im) do
-          if ln ~= "glow" then L.outline(img, INK) end
+          if not ln:find("glow") then L.outline(img, INK) end
           if not img:isEmpty() then spr:newCel(layers[ln], n, img, Point(0, 0)) end
         end
       end
@@ -80,5 +81,5 @@ return function(ROOT, ONLY)
     spr:close()
     print(name .. ": " .. n .. " frames")
   end
-  return { L = L, R = R, INK = INK, HOT = HOT, CORE = CORE, DIM = DIM, X = X, Y = Y, rad = rad, pol = pol, limb = limb, ik = ik, rbox = rbox, dot = dot, plate = plate, with = with, mix = mix, build = build }
+  return { L = L, R = R, INK = INK, HOT = HOT, CORE = CORE, DIM = DIM, X = X, Y = Y, rad = rad, pol = pol, limb = limb, ik = ik, rbox = rbox, dot = dot, plate = plate, with = with, mix = mix, feet = feet, build = build }
 end

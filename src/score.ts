@@ -28,7 +28,7 @@ export class Score {
 
     if (screen?.tune) mixer.tune(screen.tune, 1.6, true);
     else if (s.won) mixer.tune(null, 0.5); // one breath of silence
-    else if (boss) mixer.tune('boss', 0.8, true);
+    else if (boss) mixer.tune(boss.tune, 0.8, true);
     else mixer.tune(area);
 
     if (!screen) this.uneasy = s.enemies.some(e => !e.dead && e.alert) ? UNEASE : this.uneasy - ms;
@@ -63,8 +63,8 @@ export class Score {
       this.fallen.set(c, c.t);
     }
     for (const e of s.enemies) if (e.flies) this.hum(e, 'rotor', e.cx, e.cy, 1.2);
-    const { boss } = s;
-    if (boss && !boss.dead && boss.state !== 'stunned') this.hum(boss, 'engine', boss.cx, boss.cy, boss.state === 'charge' ? 2 : 1.2, (boss.state === 'charge' ? 1.7 : boss.state.startsWith('tell') ? 1.3 : 1) * (boss.angry ? 1.15 : 1));
+    const { boss } = s, hum = boss && !boss.dead && boss.hum;
+    if (hum) this.hum(boss, hum[0], boss.cx, boss.cy, hum[1], hum[2]);
     if (p.sliding) this.hum(p, 'slide', p.cx, p.cy);
   }
 }

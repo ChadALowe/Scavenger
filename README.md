@@ -2,7 +2,7 @@
 
 A side-scrolling action game for the browser. A machine has taken the pump that keeps the last dry metro station dry, and you go up through the drowned city to get it back.
 
-Six areas in one long level, seven kinds of enemies, a boss, ten upgrades to build from the scrap you find, three weapons hidden in secret rooms, and ten notes that tell what happened here.
+Six areas in one long level, seven kinds of enemies, three bosses, ten upgrades to build from the scrap you find, three weapons hidden in secret rooms, and ten notes that tell what happened here.
 
     npm install
     npm run dev      # play at http://localhost:5188
@@ -25,7 +25,9 @@ On phones and tablets there are on-screen controls: a stick that comes to the le
 
 M mute, F full screen. The pause menu also has the volume of the music and the effects, lists the moves you have built and the notes you have read, and opens by itself when another window comes to the front.
 
-Camps save the game in the browser (`localStorage`). "New game" in the pause menu starts over.
+Camps save the game in the browser (`localStorage`). "New game" in the pause menu starts over. A boss that has been beaten stays beaten, and whoever falls to one starts again right at it.
+
+To practise a boss, add `?boss=1` to the address for the one in the hotel, `?boss=2` for the glasshouse or `?boss=3` for the last one. That starts right before the fight with a few upgrades and all the weapons found on the way, and saves nothing, so the real game stays where it was. `src/trial.ts` has the details.
 
 ## On a phone
 
@@ -41,7 +43,7 @@ Camps save the game in the browser (`localStorage`). "New game" in the pause men
 - `src/upgrades.ts`: names, prices and texts of the upgrades. What they do is in `src/player.ts`: search for `has('`
 - `src/tuning.ts`: movement and combat numbers. With `npm run dev`, T opens sliders for them in the running game
 - `src/weapons.ts`: numbers and texts of the hidden weapons
-- `src/enemies.ts`: enemy and boss behaviour. `src/hazards.ts`: spore clouds and fire
+- `src/enemies.ts`: how the enemies and the last boss behave. `src/chandelier.ts` and `src/begonia.ts` are the bosses of the hotel and the glasshouse, and `src/enemy.ts` is what they all share. `src/hazards.ts`: spore clouds, roots and fire
 - `src/story.ts`: every word of the story: the pictures at the start and the end, the notes and the radio. Where notes lie and where the radio speaks is in the area files. `src/tale.ts` shows the pictures, `src/radio.ts` the messages, `src/cards.ts` the notes and the weapons found
 - `src/world.ts`: lifts, crumbling floors, steam, crates and everything else in the level that changes
 - `src/touch.ts`, `src/view.ts`: the on-screen controls, and the size of the picture. The rest of the phone setup is in `src/main.ts`, `index.html` and `public/manifest.webmanifest`
@@ -55,7 +57,7 @@ There are no sound files. The game works out every effect, all the music and the
 - `src/sfx.ts`: what the rest of the game calls to be heard, and the volumes
 - `src/score.ts`: which music plays when, how tense it is, and whatever hums, hisses or burns nearby
 - `src/sound/clips.ts`: a recipe for each effect, with how loud it is
-- `src/sound/tunes.ts`: the music. Each area has a tune, and so have the story, the boss and the ending. The parts marked `hot` only play in a fight. `band.ts` plays them, `voices.ts` has the instruments
+- `src/sound/tunes.ts`: the music. Each area has a tune, and so have the story, every boss and the ending. The parts marked `hot` only play in a fight, or once a boss is angry. `band.ts` plays them, `voices.ts` has the instruments
 - `src/sound/air.ts`: the background noise and the echo of each area
 - `src/sound/studio.ts` makes the sounds, `mixer.ts` plays them. Only `mixer.ts` touches the browser's audio
 
@@ -73,6 +75,7 @@ The Aseprite files in `art/` are the originals. Edit them by hand, then run `art
 
 - `hero`: animations with a layer per body part. `hero-hammer` is the same with the hammer in hand
 - `hound`, `scavenger`, `brute`, `magpie`, `warden`, `crawler`, `spitter`, `boss`, `shots`, `spores`, `thrown`, `fire` and `fx`: enemies, projectiles, fire and explosions. Glowing orange always means an attack is coming
+- `chandelier` and `chandelier-drop`: the hermit crab and its crystals. `begonia`, `begonia-head` and `begonia-root`: the plant in its pot, its flowers and stems, and its roots. `hotel-lamp` and `glass-begonias` are how both look before they wake up
 - `marks`: notes, graffiti and the radio
 - `tale-1` to `tale-9`: the pictures of the story. Each has a second layer in front, such as `tale-1f`, and `tale-8l` holds the windows that light up
 - `metro-*`, `street-*`, `hotel-*`, `line-*`, `glass-*`: tiles, backdrops and props of each area. The scrapyard uses the street's

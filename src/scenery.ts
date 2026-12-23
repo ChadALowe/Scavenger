@@ -51,6 +51,7 @@ export class Scenery {
   private layers: Layer[] = [];
   private terrain = new Map<Placed, Terrain>();
   private flickering: { img: Phaser.GameObjects.Image; on: string; off: string }[] = [];
+  private shams: { area: string; img: Phaser.GameObjects.Image; name: string; peep: string }[] = [];
 
   constructor(private s: Phaser.Scene, private grid: Grid) {
     cutProps(s);
@@ -68,6 +69,9 @@ export class Scenery {
       for (const [kind, x, y, tall] of a.look.lights ?? []) this.light(kind, (x + a.x) * TILE, y * TILE, tall);
     }
   }
+
+  /** Show or hide what a boss pretends to be, before and after it has woken. */
+  mask(area: string, on: boolean) { for (const s of this.shams) if (s.area === area) s.img.setVisible(on); }
 
   /** Follow a new life's grid, where broken walls may be whole again. */
   use(grid: Grid) { this.grid = grid; }
@@ -88,6 +92,7 @@ export class Scenery {
     }
     // Bad contact: steady for a while, then a second of stutter.
     for (const { img, on, off } of this.flickering) img.setFrame(hash(Math.floor(clock / 1100), 7) < 0.3 && hash(Math.floor(clock / 70), 3) < 0.55 ? off : on);
+    for (const { img, name, peep } of this.shams) if (peep !== name) img.setTexture(hash(Math.floor(clock / 800), 11) < 0.15 ? peep : name); // was that a pair of eyes?
   }
 
   private build(a: Placed) {
@@ -148,6 +153,7 @@ export class Scenery {
     if (how.hang) img.setOrigin(0.5, 0); else img.setOrigin(0.5, 1).setY(floor * TILE + (img.texture.key === 'metro-props' ? 0 : 1)); // later sheets have an outline under each prop
     img.setFlipX(!!how.flip).setDepth(how.depth ?? 0.5);
     if (how.flicker) this.flickering.push({ img, on: name, off: how.flicker });
+    if (how.sham) this.shams.push({ area: a.id, img, name, peep: how.peep ?? name });
   }
 
   private light(kind: 'warm' | 'cold', x: number, y: number, tall = 1) {

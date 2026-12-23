@@ -23,7 +23,8 @@ export_one() {
     "$ASE" -b "$from" --scale 3 --save-as public/icon-192.png >/dev/null
     "$ASE" -b "$from" --scale 3 --crop 6,6,180,180 --save-as public/icon-180.png >/dev/null
   elif [ -n "$("$ASE" -b --list-tags "$from")" ]; then
-    "$ASE" -b "$from" --sheet "$to.png" --data "$to.json" --format json-array --sheet-type packed --trim --border-padding 1 --shape-padding 1 --list-tags --filename-format '{frame}' >/dev/null
+    local small=""; case "$n" in chandelier|begonia*) small="--color-mode indexed";; esac # big ones that keep to the palette: less than half the size
+    "$ASE" -b "$from" $small --sheet "$to.png" --data "$to.json" --format json-array --sheet-type packed --trim --border-padding 1 --shape-padding 1 --list-tags --filename-format '{frame}' >/dev/null
     node -e '
       const { frames, meta } = JSON.parse(require("fs").readFileSync(process.argv[1])); let next = 0;
       for (const t of meta.frameTags) { if (t.from !== next || t.to < t.from) throw Error(`animation tags overlap or leave gaps at ${t.name} in ${process.argv[1]}`); next = t.to + 1; }
